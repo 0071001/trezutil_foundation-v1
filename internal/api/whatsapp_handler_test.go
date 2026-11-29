@@ -381,3 +381,28 @@ func TestWebhookH_Signatures(t *testing.T) {
 		})
 	}
 }
+
+type contextService struct {
+	recordingService
+	ctxErr error
+}
+
+func (s *contextService) ProcessWebhook(ctx context.Context, channel domain.Channel, senderPhone string, conversationExternalID string, wabaID string, messages []domain.Message) (*domain.ConversationResponse, error) {
+	s.ctxErr = ctx.Err()
+	return s.recordingService.ProcessWebhook(ctx, channel, senderPhone, conversationExternalID, wabaID, messages)
+}
+
+func TestWebhookH_FinishesWhenTheProviderStopsWaiting(t *testing.T) {
+	adapter := whatsappinfra.NewAdapter(whatsappinfra.Config{KapsoWebhookSecret: "kapso-secret"})
+	svc := &contextService{recordingService: recordingService{adapter: adapter}}
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	req := httptest.NewRequest("POST", "/webhook", bytes.NewReader([]byte(metaWebhookBody))).WithContext(gone)
+	req.Header.Set("X-Webhook-Signature", makeHMAC("kapso-secret", []byte(metaWebhookBody)))
+
+	NewWhatsappHandler(svc, adapter).WebhookH(httptest.NewRecorder(), req)
+
+	if len(svc.texts) != 1 || svc.ctxErr != nil {
+		t.Errorf("expected the message to be processed on a live context, got %d message(s), ctx error %v", len(svc.texts), svc.ctxErr)
+	}
+}

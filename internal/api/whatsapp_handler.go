@@ -7,10 +7,14 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/trezutil/trezutil/internal/domain"
 	whatsappinfra "github.com/trezutil/trezutil/internal/infrastructure/whatsapp"
 )
+
+// webhookProcessingTimeout bounds the work done for one webhook.
+const webhookProcessingTimeout = 90 * time.Second
 
 type WebhookService interface {
 	VerifyWebhook(body []byte, signature string) error
@@ -105,6 +109,11 @@ func (h *WhatsappHandler) WebhookH(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The provider stops waiting after a few seconds (Kapso: 10) and the message
+	// is not processed a second time: finish and send the reply even then.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), webhookProcessingTimeout)
+	defer cancel()
+
 	responses := make([]*domain.ConversationResponse, 0)
 	for _, entry := range payload.Entry {
 		for _, change := range entry.Changes {
@@ -125,7 +134,7 @@ func (h *WhatsappHandler) WebhookH(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 
-			response, err := h.service.ProcessWebhook(r.Context(), channel, senderPhone, conversationExternalID, wabaID, messages)
+			response, err := h.service.ProcessWebhook(ctx, channel, senderPhone, conversationExternalID, wabaID, messages)
 			if err != nil {
 				writeJSON(w, ErrorResponse{Error: Error{
 					Code:    "WEBHOOK_PROCESSING_FAILED",

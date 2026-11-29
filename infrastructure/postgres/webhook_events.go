@@ -34,9 +34,9 @@ func NewWebhookEventStore(db *sql.DB) *WebhookEventStore {
 // TryClaim atomically claims a webhook event for processing.
 // Uses INSERT ON CONFLICT + UPDATE pattern for race-free claiming.
 func (s *WebhookEventStore) TryClaim(ctx context.Context, channel domain.Channel, idempotencyKey string) (bool, error) {
-	// Try to insert new event with 'pending' status
+	// A new event is inserted already claimed ('processing'): a redelivery must not claim it again.
 	queryInsert := `INSERT INTO webhook_events (channel, provider_message_id, idempotency_key, status, payload)
-	                VALUES ($1, $2, $3, 'pending', '{}')
+	                VALUES ($1, $2, $3, 'processing', '{}')
 	                ON CONFLICT (channel, idempotency_key) DO NOTHING
 	                RETURNING id`
 

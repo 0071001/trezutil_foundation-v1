@@ -114,7 +114,7 @@ func (b *Bridge) ProcessWebhook(
 
 		var response *domain.ConversationResponse
 		if msg.Type != domain.MessageTypeText || msg.Content == nil || strings.TrimSpace(msg.Content.Text) == "" {
-			response = domain.NewConversationResponse("For now I can read text messages only. Tell me what you're looking for!", "en")
+			response = textOnlyResponse()
 		} else {
 			result, err := b.processor.ProcessMessage(ctx, &conversation.ProcessRequest{
 				Channel:               channel,
@@ -150,4 +150,12 @@ func (b *Bridge) ProcessWebhook(
 		last = response
 	}
 	return last, nil
+}
+
+// textOnlyResponse answers what cannot be read yet, in the platform's language.
+func textOnlyResponse() *domain.ConversationResponse {
+	if strings.HasPrefix(strings.ToLower(conversation.DefaultLanguage), "fr") {
+		return domain.NewConversationResponse("Pour l'instant, je lis seulement les messages écrits. Dites-moi ce que vous cherchez !", "fr")
+	}
+	return domain.NewConversationResponse("For now I can read text messages only. Tell me what you're looking for!", "en")
 }

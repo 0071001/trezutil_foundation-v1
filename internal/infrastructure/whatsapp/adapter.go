@@ -111,6 +111,10 @@ func (a *Adapter) ParseInbound(payload *ProviderPayload) (domain.Channel, string
 	}
 	var messages []domain.Message
 	for _, msg := range value.Messages {
+		// A reaction (an emoji on a message) asks for nothing: no reply.
+		if msg.Type == "reaction" {
+			continue
+		}
 		dm, err := a.parseMessage(msg, conversationExternalID)
 		if err != nil {
 			return "", "", "", "", nil, err
@@ -133,10 +137,7 @@ func (a *Adapter) parseMessage(msg ProviderMessage, conversationExternalID strin
 	if senderID == "" {
 		return domain.Message{}, fmt.Errorf("sender ID is required")
 	}
-	msgType, err := parseMessageType(msg.Type)
-	if err != nil {
-		return domain.Message{}, err
-	}
+	msgType := parseMessageType(msg.Type)
 	content := &domain.MessageContent{
 		Data: make(map[string]interface{}),
 	}
@@ -188,8 +189,9 @@ func (a *Adapter) parseMessage(msg ProviderMessage, conversationExternalID strin
 		Content:        content,
 		ExternalRef:    msgID,
 		IdempotencyKey: msgID,
-		Language:       "en",
-		CreatedAt:      timestamp,
+		// No Language: a WhatsApp message carries none, so the conversation's
+		// own language, else the platform default, answers it.
+		CreatedAt: timestamp,
 	}, nil
 }
 
@@ -276,22 +278,24 @@ func parseTimestamp(ts string) (int64, error) {
 	return t.Unix(), nil
 }
 
-func parseMessageType(t string) (domain.MessageType, error) {
+// parseMessageType never fails: refusing a kind it does not know (sticker,
+// button, contacts…) would make the provider redeliver it again and again.
+func parseMessageType(t string) domain.MessageType {
 	switch t {
 	case "text":
-		return domain.MessageTypeText, nil
+		return domain.MessageTypeText
 	case "image":
-		return domain.MessageTypeImage, nil
+		return domain.MessageTypeImage
 	case "video":
-		return domain.MessageTypeVideo, nil
+		return domain.MessageTypeVideo
 	case "audio":
-		return domain.MessageTypeAudio, nil
+		return domain.MessageTypeAudio
 	case "document":
-		return domain.MessageTypeDocument, nil
+		return domain.MessageTypeDocument
 	case "location":
-		return domain.MessageTypeLocation, nil
+		return domain.MessageTypeLocation
 	default:
-		return "", fmt.Errorf("unsupported message type: %s", t)
+		return domain.MessageTypeSystem
 	}
 }
 
