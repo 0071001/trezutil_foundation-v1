@@ -14,10 +14,29 @@ import (
 	"github.com/trezutil/trezutil/internal/domain"
 )
 
+// Headers carrying the HMAC-SHA256 of the raw webhook body.
+const (
+	metaSignatureHeader  = "X-Hub-Signature-256" // Meta, signed with the app secret
+	kapsoSignatureHeader = "X-Webhook-Signature" // Kapso, signed with the webhook's secret key
+)
+
 // Config holds WhatsApp adapter configuration.
 type Config struct {
-	VerifyToken   string
+	VerifyToken string
+	// WebhookSecret is the Meta app secret (webhooks received from Meta).
 	WebhookSecret string
+	// KapsoWebhookSecret is the secret key of a Kapso webhook of kind "meta"
+	// (Meta's payload, forwarded and signed by Kapso).
+	KapsoWebhookSecret string
+}
+
+// SignatureFromHeader returns the webhook signature of a request. Kapso's header
+// comes first: a forwarded request is signed by Kapso, whatever else it carries.
+func SignatureFromHeader(h http.Header) string {
+	if signature := h.Get(kapsoSignatureHeader); signature != "" {
+		return signature
+	}
+	return h.Get(metaSignatureHeader)
 }
 
 // Adapter handles WhatsApp provider-specific parsing, verification, and outbound mapping.
@@ -32,10 +51,10 @@ func NewAdapter(config Config) *Adapter {
 
 // VerifyWebhook verifies the webhook signature using HMAC-SHA256.
 func (a *Adapter) VerifyWebhook(r *http.Request) error {
-	if a.config.WebhookSecret == "" {
+	if !a.hasSecret() {
 		return fmt.Errorf("webhook secret not configured")
 	}
-	signature := r.Header.Get("X-Hub-Signature-256")
+	signature := SignatureFromHeader(r.Header)
 	if signature == "" {
 		return fmt.Errorf("missing webhook signature")
 	}
@@ -48,7 +67,7 @@ func (a *Adapter) VerifyWebhook(r *http.Request) error {
 
 // VerifyWebhookSignature verifies a webhook signature from raw body and signature string.
 func (a *Adapter) VerifyWebhookSignature(body []byte, signature string) error {
-	if a.config.WebhookSecret == "" {
+	if !a.hasSecret() {
 		return fmt.Errorf("webhook secret not configured")
 	}
 	if signature == "" {
@@ -82,7 +101,8 @@ func (a *Adapter) ParseInbound(payload *ProviderPayload) (domain.Channel, string
 	channel := domain.ChannelWhatsApp
 	senderPhone := ""
 	conversationExternalID := ""
-	wabaID := value.WaID
+	// Meta puts the WhatsApp Business Account ID on the entry, not in the value.
+	wabaID := entry.ID
 	if len(value.Contacts) > 0 {
 		senderPhone = value.Contacts[0].WaID
 	}
@@ -214,14 +234,26 @@ func (a *Adapter) BuildOutbound(response *domain.ConversationResponse) ([]Outbou
 	return messages, nil
 }
 
+func (a *Adapter) hasSecret() bool {
+	return a.config.WebhookSecret != "" || a.config.KapsoWebhookSecret != ""
+}
+
 func (a *Adapter) verifySignature(body []byte, signature string) bool {
-	mac := hmac.New(sha256.New, []byte(a.config.WebhookSecret))
-	mac.Write(body)
-	expected := hex.EncodeToString(mac.Sum(nil))
 	if len(signature) > 7 && signature[:7] == "sha256=" {
 		signature = signature[7:]
 	}
-	return hmac.Equal([]byte(expected), []byte(signature))
+	for _, secret := range []string{a.config.WebhookSecret, a.config.KapsoWebhookSecret} {
+		// An unset secret must never verify anything: anyone can sign with an empty key.
+		if secret == "" {
+			continue
+		}
+		mac := hmac.New(sha256.New, []byte(secret))
+		mac.Write(body)
+		if hmac.Equal([]byte(hex.EncodeToString(mac.Sum(nil))), []byte(signature)) {
+			return true
+		}
+	}
+	return false
 }
 
 func readBody(r *http.Request) ([]byte, error) {
@@ -269,13 +301,13 @@ type ProviderPayload struct {
 	Entry  []ProviderEntry `json:"entry"`
 }
 type ProviderEntry struct {
+	ID      string           `json:"id"` // WhatsApp Business Account ID
 	Changes []ProviderChange `json:"changes"`
 }
 type ProviderChange struct {
 	Value ProviderValue `json:"value"`
 }
 type ProviderValue struct {
-	WaID          string                 `json:"wa_id"`
 	Messages      []ProviderMessage      `json:"messages"`
 	Contacts      []ProviderContact      `json:"contacts"`
 	Conversations []ProviderConversation `json:"conversations"`

@@ -174,17 +174,15 @@ func main() {
 
 	// WhatsApp channel
 	waAdapter := whatsappinfra.NewAdapter(whatsappinfra.Config{
-		VerifyToken:   common.Getenv("WHATSAPP_VERIFY_TOKEN", ""),
-		WebhookSecret: common.Getenv("WHATSAPP_APP_SECRET", common.Getenv("WHATSAPP_WEBHOOK_SECRET", "")),
+		VerifyToken:        common.Getenv("WHATSAPP_VERIFY_TOKEN", ""),
+		WebhookSecret:      common.Getenv("WHATSAPP_APP_SECRET", common.Getenv("WHATSAPP_WEBHOOK_SECRET", "")),
+		KapsoWebhookSecret: common.Getenv("KAPSO_WEBHOOK_SECRET", ""),
 	})
 	var waSender whatsappapp.OutboundSender
-	senderCfg := whatsappinfra.SenderConfig{
-		BaseURL:       common.Getenv("WHATSAPP_API_BASE_URL", "https://graph.facebook.com/v20.0"),
-		PhoneNumberID: common.Getenv("WHATSAPP_PHONE_NUMBER_ID", ""),
-		AccessToken:   common.Getenv("WHATSAPP_ACCESS_TOKEN", ""),
-	}
-	if senderCfg.Configured() {
-		waSender = whatsappinfra.NewSender(senderCfg)
+	replyCfg, templateCfg := whatsappinfra.ConversationSenderConfigs(common.Getenv)
+	if replyCfg.Configured() {
+		waSender = whatsappinfra.NewSender(replyCfg)
+		logger.Info().Str("api", replyCfg.BaseURL).Str("phone_number_id", replyCfg.PhoneNumberID).Msg("WhatsApp replies configured")
 	} else {
 		logger.Warn().Msg("WhatsApp outbound not configured: replies are processed but not delivered")
 	}
@@ -240,16 +238,16 @@ func main() {
 	// Negotiation (docs/architecture/NEGOTIATION_ENGINE.md): buyers ask suppliers for their best price within a
 	// mandate; suppliers answer in their portal; an accepted offer becomes an order at the agreed price.
 	negotiationStore := postgres.NewNegotiationStore(db)
+	var templateSender negotiation.TemplateSender
+	if templateCfg.Configured() {
+		templateSender = whatsappinfra.NewSender(templateCfg)
+	}
 	negotiations := negotiation.NewService(negotiationStore, listingRepo, orgRepo, orgRepo, orderUseCases, auditLog, negotiation.Config{
 		PortalURL: supplierPortalURL(),
-		WhatsApp:  waSender != nil,
+		WhatsApp:  templateSender != nil,
 	})
 	negotiationHandler := api.NewNegotiationHandler(negotiations, logger)
 	negotiationHandler.Register(mux)
-	var templateSender negotiation.TemplateSender
-	if s, ok := waSender.(negotiation.TemplateSender); ok {
-		templateSender = s
-	}
 	deliverer := negotiation.NewDeliverer(negotiationStore, templateSender, common.Getenv("NEGOTIATION_WHATSAPP_TEMPLATE", ""), common.Getenv("NEGOTIATION_WHATSAPP_TEMPLATE_LANG", "fr"), logger)
 	if common.Getenv("NEGOTIATION_WHATSAPP_TEMPLATE", "") == "" {
 		logger.Warn().Msg("NEGOTIATION_WHATSAPP_TEMPLATE not set: suppliers are told in their portal only (WhatsApp messages are recorded as skipped)")

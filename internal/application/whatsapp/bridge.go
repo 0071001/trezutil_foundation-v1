@@ -65,7 +65,7 @@ func NewBridge(cfg BridgeConfig) *Bridge {
 	}
 }
 
-// VerifyWebhook checks the X-Hub-Signature-256 HMAC.
+// VerifyWebhook checks the webhook's HMAC signature (Meta or Kapso).
 func (b *Bridge) VerifyWebhook(body []byte, signature string) error {
 	if b.adapter == nil {
 		return fmt.Errorf("webhook adapter not configured")
