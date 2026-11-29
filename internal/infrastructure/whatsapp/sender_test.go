@@ -77,3 +77,22 @@ func contains(s, sub string) bool {
 	}
 	return false
 }
+
+func TestSender_KapsoAPIKey(t *testing.T) {
+	var apiKey, auth, path string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		apiKey = r.Header.Get("X-API-Key")
+		auth = r.Header.Get("Authorization")
+		path = r.URL.Path
+		_, _ = w.Write([]byte(`{"messages":[{"id":"wamid.1"}]}`))
+	}))
+	defer srv.Close()
+
+	s := NewSender(SenderConfig{BaseURL: srv.URL + "/meta/whatsapp/v24.0", PhoneNumberID: "123", APIKey: "kapso-key"})
+	if err := s.SendText(context.Background(), "+243812345678", "bonjour"); err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	if apiKey != "kapso-key" || auth != "" || path != "/meta/whatsapp/v24.0/123/messages" {
+		t.Fatalf("unexpected request key=%q auth=%q path=%q", apiKey, auth, path)
+	}
+}

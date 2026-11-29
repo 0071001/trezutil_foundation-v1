@@ -31,7 +31,10 @@ func NewWhatsappHandler(service WebhookService, adapters ...*whatsappinfra.Adapt
 		if secret == "" {
 			secret = os.Getenv("WHATSAPP_APP_SECRET")
 		}
-		adapter = whatsappinfra.NewAdapter(whatsappinfra.Config{WebhookSecret: secret})
+		adapter = whatsappinfra.NewAdapter(whatsappinfra.Config{
+			WebhookSecret:      secret,
+			KapsoWebhookSecret: os.Getenv("KAPSO_WEBHOOK_SECRET"),
+		})
 	}
 
 	return &WhatsappHandler{
@@ -56,7 +59,7 @@ func (h *WhatsappHandler) WebhookH(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	signature := r.Header.Get("X-Hub-Signature-256")
+	signature := whatsappinfra.SignatureFromHeader(r.Header)
 	if h.service != nil {
 		if err := h.service.VerifyWebhook(body, signature); err != nil {
 			writeJSON(w, ErrorResponse{Error: Error{
@@ -68,7 +71,6 @@ func (h *WhatsappHandler) WebhookH(w http.ResponseWriter, r *http.Request) {
 	} else if h.adapter != nil {
 		verificationRequest := r.Clone(r.Context())
 		verificationRequest.Body = io.NopCloser(bytes.NewReader(body))
-		verificationRequest.Header.Set("X-Hub-Signature-256", signature)
 		if err := h.adapter.VerifyWebhook(verificationRequest); err != nil {
 			writeJSON(w, ErrorResponse{Error: Error{
 				Code:    "WEBHOOK_VERIFICATION_FAILED",
@@ -108,7 +110,7 @@ func (h *WhatsappHandler) WebhookH(w http.ResponseWriter, r *http.Request) {
 		for _, change := range entry.Changes {
 			group := &whatsappinfra.ProviderPayload{
 				Entry: []whatsappinfra.ProviderEntry{
-					{Changes: []whatsappinfra.ProviderChange{change}},
+					{ID: entry.ID, Changes: []whatsappinfra.ProviderChange{change}},
 				},
 			}
 			channel, senderPhone, conversationExternalID, wabaID, messages, err := h.adapter.ParseInbound(group)

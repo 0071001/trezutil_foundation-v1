@@ -273,7 +273,7 @@ waba = "waba-" + org[:8]
 sql(f"INSERT INTO channel_accounts (id, organization_id, channel, external_id, status) VALUES (gen_random_uuid(),'{org}','whatsapp','{waba}','active')")
 st, ch = call("GET", GW + "/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=" + WA_VERIFY + "&hub.challenge=12345")
 check("G: Meta subscription handshake echoes challenge", st == 200 and str(ch) == "12345", (st, ch))
-payload = {"entry": [{"changes": [{"value": {"wa_id": waba, "contacts": [{"wa_id": "243855555555"}],
+payload = {"object": "whatsapp_business_account", "entry": [{"id": waba, "changes": [{"field": "messages", "value": {"contacts": [{"wa_id": "243855555555"}],
            "messages": [{"id": "wamid.E2E-" + RUN, "from": "243855555555", "timestamp": str(int(time.time())), "type": "text", "text": {"body": "find apartment Gombe"}}]}}]}]}
 raw = json.dumps(payload).encode()
 st, bad = call("POST", "/webhooks/whatsapp", raw=raw, headers={"X-Hub-Signature-256": "sha256=deadbeef"})

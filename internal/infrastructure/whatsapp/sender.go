@@ -15,9 +15,14 @@ import (
 // SenderConfig configures the WhatsApp Cloud API sender.
 type SenderConfig struct {
 	// BaseURL is the Graph API base, e.g. https://graph.facebook.com/v20.0
+	// (or Kapso's proxy of it, KapsoBaseURL).
 	BaseURL       string
 	PhoneNumberID string
-	AccessToken   string
+	// AccessToken is a Meta token, sent as "Authorization: Bearer".
+	AccessToken string
+	// APIKey is a Kapso API key, sent as "X-API-Key"; Kapso's proxy refuses it
+	// as a bearer token. When set, it is used instead of AccessToken.
+	APIKey string
 	// OTPTemplate is the name of an approved "authentication" template used to
 	// deliver sign-in codes outside the 24h customer-service window. When empty,
 	// codes are sent as plain text (only deliverable inside that window).
@@ -29,7 +34,7 @@ type SenderConfig struct {
 
 // Configured reports whether the sender has everything needed to call the API.
 func (c SenderConfig) Configured() bool {
-	return c.BaseURL != "" && c.PhoneNumberID != "" && c.AccessToken != ""
+	return c.BaseURL != "" && c.PhoneNumberID != "" && (c.AccessToken != "" || c.APIKey != "")
 }
 
 // Sender delivers outbound WhatsApp messages via the Cloud API.
@@ -147,7 +152,11 @@ func (s *Sender) postID(ctx context.Context, payload map[string]interface{}) (st
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("Authorization", "Bearer "+s.cfg.AccessToken)
+	if s.cfg.APIKey != "" {
+		req.Header.Set("X-API-Key", s.cfg.APIKey)
+	} else {
+		req.Header.Set("Authorization", "Bearer "+s.cfg.AccessToken)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := s.client.Do(req)
 	if err != nil {
@@ -155,7 +164,7 @@ func (s *Sender) postID(ctx context.Context, payload map[string]interface{}) (st
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		// Never echo the access token; the provider body carries only an error code/message.
+		// Never echo the credentials; the provider body carries only an error code/message.
 		detail, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		return "", fmt.Errorf("whatsapp send failed: status %d: %s", resp.StatusCode, strings.TrimSpace(string(detail)))
 	}
