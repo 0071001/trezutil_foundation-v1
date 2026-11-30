@@ -465,6 +465,24 @@ func (p *ConversationProcessor) handleMissingParameterReply(
 		resolvedValue, _ = domain.ResolveParameterValue(param.Name, req.MessageText, cx)
 	}
 
+	if param.Name == "start_at" || param.Name == "end_at" {
+		value, problem := dateParameter(param.Name, req.MessageText, cx)
+		if problem != "" {
+			// Keep the question open rather than let the booking fail.
+			_ = p.saveContext(ctx, conv.ID, cx)
+			resp := p.buildClarificationResponse(cx.Language, missing, cx.PendingAction)
+			resp.Text = problem + " " + resp.Text
+			return &ProcessResult{
+				ConversationID:    conv.ID,
+				Response:          resp,
+				RequiresUserInput: true,
+				IsClarification:   true,
+				MissingParams:     missing,
+			}, nil
+		}
+		resolvedValue = value
+	}
+
 	if cx.PendingAction != nil {
 		cx.PendingAction.Parameters[param.Name] = resolvedValue
 	}

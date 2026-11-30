@@ -272,7 +272,7 @@ var temporalWords = []string{
 var (
 	// A date or time answer: 2026-10-12, 12/10, 11:00, 14h, or a day word. A bare number is not
 	// one ("300" in "max 300 dollars").
-	dateWordRe   = regexp.MustCompile(`(?i)(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.]\d{1,2}|\d{1,2}\s*(?:h|:)\s*\d{0,2}|aujourd|demain|lendemain|apr[èe]s|ce\s+soir|cette\s+nuit|matin|\bsoir|week|semaine|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next|prochain)`)
+	dateWordRe   = regexp.MustCompile(`(?i)(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.]\d{1,2}|\d{1,2}\s*(?:h|:)\s*\d{0,2}|aujourd|demain|lendemain|apr[èe]s|ce\s+soir|cette\s+nuit|matin|\bsoir|week|semaine|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next|prochain|\d{1,2}(?:er|st|nd|rd|th)?\s+(?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre|january|february|march|april|may|june|july|august|september|october|november|december))`)
 	numberWordRe = regexp.MustCompile(`(?i)(?:\d|\b(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|seul|seule|one|two|three|four|five|six|seven|eight|nine|ten|alone|couple|semaine|week)\b)`)
 )
 
