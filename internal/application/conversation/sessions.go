@@ -208,7 +208,7 @@ func (p *ConversationProcessor) session(ctx context.Context, thread *domain.Conv
 func (p *ConversationProcessor) welcomeMenu(ctx context.Context, conv *domain.Conversation, lang string, canContinue bool) *domain.ConversationResponse {
 	resp := domain.NewConversationResponse(tr(lang,
 		"Hello 👋 What do you want to buy, sell or get done?\nTrezutil helps you find the right suppliers, compare offers, negotiate and complete your business operations.",
-		"Bonjour 👋 Qu’est-ce que tu souhaites acheter, vendre ou faire réaliser ?\nTrezutil t’aide à trouver les bons fournisseurs, comparer les offres, négocier et concrétiser tes opérations commerciales."), lang)
+		"Bonjour 👋 Que souhaitez-vous acheter, vendre ou faire réaliser ?\nTrezutil vous aide à trouver les bons fournisseurs, comparer les offres, négocier et concrétiser vos opérations commerciales."), lang)
 	start := MenuSection{Title: tr(lang, "To begin", "Pour commencer")}
 	for _, s := range starters {
 		start.Items = append(start.Items, MenuItem{Title: tr(lang, s.titleEN, s.titleFR), Detail: tr(lang, s.detailEN, s.detailFR), Command: cmdStart + s.key})
