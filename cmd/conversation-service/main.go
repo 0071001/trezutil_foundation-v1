@@ -34,6 +34,7 @@ import (
 	failoverai "github.com/trezutil/trezutil/internal/infrastructure/ai/failover"
 	geminiai "github.com/trezutil/trezutil/internal/infrastructure/ai/gemini"
 	"github.com/trezutil/trezutil/internal/infrastructure/audit"
+	"github.com/trezutil/trezutil/internal/infrastructure/payment/chatclient"
 	whatsappinfra "github.com/trezutil/trezutil/internal/infrastructure/whatsapp"
 	searchapp "github.com/trezutil/trezutil/internal/search/application"
 	"github.com/trezutil/trezutil/internal/search/infrastructure/opensearch"
@@ -147,7 +148,22 @@ func main() {
 	memorySvc := memory.NewService(postgres.NewMemoryStore(db))
 	// The same model providers interpret requests and word the answers (streamed); without AI both fall back.
 	classifier, replyWriter := buildIntentClassifier(logger, usageSvc, categoryRepo, postgres.NewExchangeRateStore(db))
+	// Paying an order from WhatsApp moves money: it is off unless asked for.
+	var chatPayments domain.ChatPaymentGateway
+	if common.Getenv("WHATSAPP_PAYMENTS", "") == "true" {
+		jwtConfig, err := auth.ConfigFromEnv()
+		if err != nil {
+			log.Fatalf("conversation-service: %v", err)
+		}
+		chatPayments = chatclient.New(common.Getenv("PAYMENT_SERVICE_URL", "http://payment-service:8083"), domain.NewJWTTokenService(jwtConfig))
+		logger.Info().Msg("Payment of orders from WhatsApp enabled")
+	}
+
 	processor := conversation.NewConversationProcessor(conversation.ProcessorConfig{
+		Payments:          chatPayments,
+		Customers:         userRepo,
+		History:           postgres.NewConversationStore(db),
+		WebURL:            publicWebURL(),
 		Logger:            logger,
 		ConversationStore: postgres.NewConversationStore(db),
 		ContextStore:      postgres.NewConversationContextStore(db),
@@ -193,6 +209,7 @@ func main() {
 		Sender:          waSender,
 		Media:           postgres.NewListingMediaRepository(db),
 		WebURL:          publicWebURL(),
+		Payments:        chatPayments,
 		Logger:          logger,
 	})
 	waHandler := api.NewWhatsAppHandler(waBridge, waAdapter)

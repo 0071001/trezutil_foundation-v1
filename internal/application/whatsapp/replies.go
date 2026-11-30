@@ -47,7 +47,20 @@ func replyMessages(response *domain.ConversationResponse, photos []whatsappinfra
 	dates, _ := response.Metadata[conversation.DateOptionsKey].([]conversation.DateOption)
 	results := searchResults(response)
 
+	menu, hasMenu := response.Metadata[conversation.MenuKey].(conversation.Menu)
+
 	switch {
+	case hasMenu:
+		sections := make([]whatsappinfra.OutboundSection, 0, len(menu.Sections))
+		for _, s := range menu.Sections {
+			rows := make([]whatsappinfra.OutboundRow, 0, len(s.Items))
+			for _, item := range s.Items {
+				rows = append(rows, whatsappinfra.OutboundRow{ID: whatsappinfra.SayID(item.Command), Title: item.Title, Description: item.Detail})
+			}
+			sections = append(sections, whatsappinfra.OutboundSection{Title: s.Title, Rows: rows})
+		}
+		list(menu.Button, sections...)
+
 	case response.Confirmation != nil:
 		answer := func(said, title string) whatsappinfra.OutboundButton {
 			id := whatsappinfra.SayID(said)
@@ -99,7 +112,8 @@ func replyMessages(response *domain.ConversationResponse, photos []whatsappinfra
 // addPaymentLink tells where a new order is paid: payment is not taken in the
 // chat, so "pay it when you're ready" needs a place.
 func (b *Bridge) addPaymentLink(response *domain.ConversationResponse) {
-	if response == nil || b.webURL == "" || response.Metadata["action_type"] != string(domain.ActionCreateOrder) {
+	// A reply offering to pay here already says how.
+	if response == nil || b.webURL == "" || response.Metadata["action_type"] != string(domain.ActionCreateOrder) || response.Metadata[conversation.CheckoutKey] != nil {
 		return
 	}
 	data, _ := response.Metadata["result_data"].(map[string]interface{})

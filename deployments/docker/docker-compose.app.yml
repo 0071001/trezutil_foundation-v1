@@ -143,6 +143,9 @@ services:
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-}
       # Used for the site's address when PUBLIC_WEB_URL is empty (first origin): the links sent in chats.
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      # "true" lets customers pay their orders by mobile money from WhatsApp (through the payment service).
+      WHATSAPP_PAYMENTS: ${WHATSAPP_PAYMENTS:-}
+      PAYMENT_SERVICE_URL: http://payment-service:8083
       NEGOTIATION_WHATSAPP_TEMPLATE: ${NEGOTIATION_WHATSAPP_TEMPLATE:-}
       NEGOTIATION_WHATSAPP_TEMPLATE_LANG: ${NEGOTIATION_WHATSAPP_TEMPLATE_LANG:-fr}
       # Model-assisted intent classification (keyword routing when unset).

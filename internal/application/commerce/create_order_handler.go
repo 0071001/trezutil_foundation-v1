@@ -34,11 +34,13 @@ func (h *CreateOrderHandler) Handle(ctx context.Context, actor domain.CommerceAc
 	}
 
 	return map[string]interface{}{
-		"order_id":    order.ID,
-		"status":      string(order.Status),
-		"total":       order.TotalAmount,
-		"currency":    order.Currency,
-		"customer_id": order.CustomerID,
+		"order_id": order.ID,
+		// Paying an order names the organization it belongs to.
+		"organization_id": order.OrganizationID,
+		"status":          string(order.Status),
+		"total":           order.TotalAmount,
+		"currency":        order.Currency,
+		"customer_id":     order.CustomerID,
 	}, nil
 }
 

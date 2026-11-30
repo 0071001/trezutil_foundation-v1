@@ -38,6 +38,9 @@ type Bridge struct {
 	sender          OutboundSender
 	media           domain.ListingMediaRepository
 	webURL          string
+	payments        domain.ChatPaymentGateway
+	watchInterval   time.Duration
+	watchLength     time.Duration
 	logger          zerolog.Logger
 }
 
@@ -56,7 +59,10 @@ type BridgeConfig struct {
 	// WebURL is the public site, e.g. https://trezutil.com; with it a new order
 	// comes with the page where it is paid.
 	WebURL string
-	Logger zerolog.Logger
+	// Payments, when set, is read to report how a payment asked for in the chat
+	// ended.
+	Payments domain.ChatPaymentGateway
+	Logger   zerolog.Logger
 }
 
 // NewBridge creates a Bridge.
@@ -70,6 +76,9 @@ func NewBridge(cfg BridgeConfig) *Bridge {
 		sender:          cfg.Sender,
 		media:           cfg.Media,
 		webURL:          strings.TrimRight(cfg.WebURL, "/"),
+		payments:        cfg.Payments,
+		watchInterval:   defaultWatchInterval,
+		watchLength:     defaultWatchLength,
 		logger:          cfg.Logger,
 	}
 }
@@ -151,12 +160,16 @@ func (b *Bridge) ProcessWebhook(
 		if msg.IdempotencyKey != "" && b.events != nil {
 			_ = b.events.MarkProcessed(ctx, channel, msg.IdempotencyKey)
 		}
+		watch, watched := watchedPayment(response)
 		if b.sender != nil && response != nil {
 			if err := b.sender.SendOutbound(ctx, user.Phone, replyMessages(response, b.photos(ctx, response))); err != nil {
 				// The message is processed; a delivery failure must not cause
 				// the provider to redeliver and re-execute it.
 				b.logger.Warn().Err(err).Str("user_id", user.ID).Msg("WhatsApp reply delivery failed")
 			}
+		}
+		if watched && b.payments != nil && b.sender != nil {
+			go b.watchPayment(watch, user.Phone)
 		}
 		last = response
 	}

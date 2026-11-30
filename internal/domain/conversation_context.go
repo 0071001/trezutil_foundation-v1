@@ -22,6 +22,11 @@ type ConversationContext struct {
 	PackCode               PackCode              `json:"pack_code,omitempty"`
 	Language               string                `json:"language,omitempty"`
 	LastActivityAt         int64                 `json:"last_activity_at"`
+	// ActiveConversationID, on a messaging thread's own conversation, names the
+	// conversation the thread currently continues; empty means itself.
+	ActiveConversationID string `json:"active_conversation_id,omitempty"`
+	// Checkout is the payment of an order carried on in the chat.
+	Checkout *CheckoutState `json:"checkout,omitempty"`
 }
 
 // SearchCriteria are the structured criteria of the latest search (vertical,

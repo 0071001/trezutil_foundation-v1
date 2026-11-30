@@ -101,6 +101,10 @@ type ConversationProcessor struct {
 	memory             MemoryHints
 	replyWriter        ReplyWriter
 	confirmationExpiry time.Duration
+	payments           domain.ChatPaymentGateway
+	customers          CustomerDirectory
+	webURL             string
+	history            domain.ConversationHistoryReader
 }
 
 // ProcessorConfig configures the ConversationProcessor.
@@ -118,6 +122,14 @@ type ProcessorConfig struct {
 	Memory MemoryHints
 	// ReplyWriter, when set, has the model word the answers that report what was found (stream.go).
 	ReplyWriter ReplyWriter
+	// Payments, when set, lets an order be paid from WhatsApp; Customers reads
+	// the payer's number and name, and WebURL is the site orders are also paid on.
+	Payments  domain.ChatPaymentGateway
+	Customers CustomerDirectory
+	WebURL    string
+	// History, when set, offers on WhatsApp a welcome menu and the person's
+	// conversations.
+	History domain.ConversationHistoryReader
 }
 
 // NewConversationProcessor creates a new ConversationProcessor.
@@ -140,6 +152,10 @@ func NewConversationProcessor(config ProcessorConfig) *ConversationProcessor {
 		memory:             config.Memory,
 		replyWriter:        config.ReplyWriter,
 		confirmationExpiry: 10 * time.Minute,
+		payments:           config.Payments,
+		customers:          config.Customers,
+		webURL:             strings.TrimRight(config.WebURL, "/"),
+		history:            config.History,
 	}
 }
 
@@ -175,6 +191,17 @@ func (p *ConversationProcessor) ProcessMessage(ctx context.Context, req *Process
 		req.Actor = domain.NewCommerceActor("guest:"+conv.ID, domain.ActorTypeGuest)
 	}
 
+	// On a messaging thread: the welcome menu, and which conversation goes on.
+	welcomeBack := ""
+	ctx = context.WithValue(ctx, channelKey{}, req.Channel)
+	if p.hasSessions(req) {
+		active, reply, line := p.session(ctx, conv, req)
+		if reply != nil {
+			return reply, nil
+		}
+		conv, welcomeBack = active, line
+	}
+
 	// 2. Persist inbound message; a redelivered message (same idempotency key)
 	// is answered from the stored reply and never re-executes its action.
 	messageKey := req.MessageIdempotencyKey
@@ -202,6 +229,9 @@ func (p *ConversationProcessor) ProcessMessage(ctx context.Context, req *Process
 		return nil, err
 	}
 	p.writeReply(ctx, conv, req, result)
+	if welcomeBack != "" && result.Response != nil {
+		result.Response.Text = welcomeBack + "\n" + result.Response.Text
+	}
 	// The answer is stored even when the person stopped waiting (closed the stream): the action ran, and asking
 	// again must give back this answer, not run it a second time.
 	p.persistReply(context.WithoutCancel(ctx), conv, messageKey, result)
@@ -264,7 +294,8 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 
 	// A tapped confirmation button answers one precise question: an older button,
 	// still visible in a chat, must never confirm a newer action.
-	if req.AnswersActionID != "" && !(cx.HasPendingConfirmation() && !p.confirmationExpired(cx) && cx.ConfirmationState.ActionID == req.AnswersActionID) {
+	paying := cx.Checkout != nil && cx.Checkout.Step == stepConfirm && cx.Checkout.Token == req.AnswersActionID
+	if req.AnswersActionID != "" && !paying && !(cx.HasPendingConfirmation() && !p.confirmationExpired(cx) && cx.ConfirmationState.ActionID == req.AnswersActionID) {
 		resp := domain.NewConversationResponse(tr(cx.Language, "That button is no longer valid. Nothing was changed.", "Ce bouton n’est plus valable. Rien n’a été modifié."), cx.Language)
 		return &ProcessResult{ConversationID: conv.ID, Response: resp}, nil
 	}
@@ -278,6 +309,11 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 		} else {
 			return p.handlePendingConfirmation(ctx, conv, cx, req)
 		}
+	}
+
+	// A message that is part of the payment under way.
+	if result, handled := p.continueCheckout(ctx, conv, cx, req); handled {
+		return result, nil
 	}
 
 	// 5. Check for missing parameters
@@ -439,18 +475,24 @@ func hasEntity(intent *domain.ConversationIntent, name string) bool {
 
 // askWhatToBuy asks for the thing wanted; the answer is searched.
 func (p *ConversationProcessor) askWhatToBuy(ctx context.Context, conv *domain.Conversation, cx *domain.ConversationContext, req *ProcessRequest) (*ProcessResult, error) {
-	search := &domain.ConversationIntent{Name: "PURCHASE_WISH", Confidence: 1, Source: "SYSTEM", ActionType: domain.ActionSearchListings}
-	action := search.ToAction(conv.ID, req.Actor, req.TenantID)
-	action.IdempotencyKey = fmt.Sprintf("action_%s_%s", conv.ID, domain.NewID())
-	missing := []domain.MissingParameter{{Name: "text", Description: "what to buy"}}
-	cx.CurrentIntent, cx.PendingAction, cx.MissingParameters = search, action, missing
-	_ = p.saveContext(ctx, conv.ID, cx)
+	missing := p.awaitSearch(ctx, conv, cx, req)
 
 	resp := domain.NewConversationResponse(tr(cx.Language, "With pleasure! What would you like to buy? For example “a phone” or “a laptop”.",
 		"Avec plaisir ! Que souhaitez-vous acheter ? Par exemple « un téléphone » ou « un ordinateur portable »."), cx.Language)
 	resp.Metadata["source"] = "clarification_requested"
 	resp.Metadata["missing_param"] = "text"
 	return &ProcessResult{ConversationID: conv.ID, Response: resp, RequiresUserInput: true, IsClarification: true, MissingParams: missing}, nil
+}
+
+// awaitSearch makes the next message the words of a search.
+func (p *ConversationProcessor) awaitSearch(ctx context.Context, conv *domain.Conversation, cx *domain.ConversationContext, req *ProcessRequest) []domain.MissingParameter {
+	search := &domain.ConversationIntent{Name: "PURCHASE_WISH", Confidence: 1, Source: "SYSTEM", ActionType: domain.ActionSearchListings}
+	action := search.ToAction(conv.ID, req.Actor, req.TenantID)
+	action.IdempotencyKey = fmt.Sprintf("action_%s_%s", conv.ID, domain.NewID())
+	missing := []domain.MissingParameter{{Name: "text", Description: "what to search"}}
+	cx.CurrentIntent, cx.PendingAction, cx.MissingParameters = search, action, missing
+	_ = p.saveContext(ctx, conv.ID, cx)
+	return missing
 }
 
 // handlePendingConfirmation processes a user's response to a confirmation prompt.
@@ -832,6 +874,7 @@ func (p *ConversationProcessor) executeAction(
 	case domain.ActionResultSuccess:
 		result.Response = p.buildSuccessResponse(action, execResult, cx.Language)
 		p.updateContextFromResult(ctx, conv, cx, action, execResult)
+		p.offerPayment(ctx, conv, cx, action, result.Response, execResult)
 		cx.ConfirmationState = domain.ConfirmationFlowState{}
 		cx.PendingAction = nil
 		cx.MissingParameters = nil
@@ -915,6 +958,7 @@ func (p *ConversationProcessor) executePendingAction(
 	if execResult.Status == domain.ActionResultSuccess {
 		result.Response = p.buildSuccessResponse(action, execResult, cx.Language)
 		p.updateContextFromResult(ctx, conv, cx, action, execResult)
+		p.offerPayment(ctx, conv, cx, action, result.Response, execResult)
 	} else {
 		result.Response = domain.NewConversationResponse(tr(cx.Language, "I wasn't able to finish that. Could you try again in a moment?", "Je n’ai pas pu terminer. Pouvez-vous réessayer dans un instant ?"), cx.Language)
 	}
