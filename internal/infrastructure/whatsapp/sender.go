@@ -113,10 +113,28 @@ func lastBreak(runes []rune, sep rune) int {
 	return 0
 }
 
-// SendOutbound delivers the messages produced by the Presenter/Adapter. Rich
-// messages are flattened to text so replies are always deliverable.
+// SendOutbound delivers messages in order. A photo WhatsApp refuses is skipped,
+// and refused buttons or lists are written out as text, so the reply always
+// arrives; the error reports what was refused. Other rich messages are flattened
+// to text.
 func (s *Sender) SendOutbound(ctx context.Context, to string, messages []OutboundMessage) error {
+	var refused []error
 	for _, m := range messages {
+		switch m.Type {
+		case OutboundImage:
+			if err := s.sendImage(ctx, to, m); err != nil {
+				refused = append(refused, fmt.Errorf("photo: %w", err))
+			}
+			continue
+		case OutboundReplyButtons, OutboundList:
+			if err := s.sendInteractive(ctx, to, m); err != nil {
+				refused = append(refused, fmt.Errorf("%s: %w", m.Type, err))
+				if err := s.SendText(ctx, to, plainText(m)); err != nil {
+					return errors.Join(append(refused, err)...)
+				}
+			}
+			continue
+		}
 		text := m.Text
 		if text == "" {
 			parts := []string{}
@@ -137,10 +155,10 @@ func (s *Sender) SendOutbound(ctx context.Context, to string, messages []Outboun
 			continue
 		}
 		if err := s.SendText(ctx, to, text); err != nil {
-			return err
+			return errors.Join(append(refused, err)...)
 		}
 	}
-	return nil
+	return errors.Join(refused...)
 }
 
 // Send implements domain.OTPProvider by delivering a sign-in code.

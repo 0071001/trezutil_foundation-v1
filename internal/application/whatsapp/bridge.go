@@ -36,6 +36,7 @@ type Bridge struct {
 	events          domain.WebhookEventStore
 	processor       InboundProcessor
 	sender          OutboundSender
+	media           domain.ListingMediaRepository
 	logger          zerolog.Logger
 }
 
@@ -49,6 +50,8 @@ type BridgeConfig struct {
 	// Sender is optional; without it replies are only returned in the HTTP
 	// response (useful for tests, not delivered to users).
 	Sender OutboundSender
+	// Media is optional; with it a listing is shown with its photo.
+	Media  domain.ListingMediaRepository
 	Logger zerolog.Logger
 }
 
@@ -61,6 +64,7 @@ func NewBridge(cfg BridgeConfig) *Bridge {
 		events:          cfg.Events,
 		processor:       cfg.Processor,
 		sender:          cfg.Sender,
+		media:           cfg.Media,
 		logger:          cfg.Logger,
 	}
 }
@@ -116,6 +120,7 @@ func (b *Bridge) ProcessWebhook(
 		if msg.Type != domain.MessageTypeText || msg.Content == nil || strings.TrimSpace(msg.Content.Text) == "" {
 			response = textOnlyResponse()
 		} else {
+			answersAction, _ := msg.Content.Data[whatsappinfra.AnswersActionKey].(string)
 			result, err := b.processor.ProcessMessage(ctx, &conversation.ProcessRequest{
 				Channel:               channel,
 				SenderID:              user.ID,
@@ -126,6 +131,7 @@ func (b *Bridge) ProcessWebhook(
 				Locale:                msg.Language,
 				TenantID:              account.OrganizationID,
 				Actor:                 domain.NewCommerceActor(user.ID, domain.ActorTypeCustomer),
+				AnswersActionID:       answersAction,
 			})
 			if err != nil {
 				if msg.IdempotencyKey != "" && b.events != nil {
@@ -140,7 +146,7 @@ func (b *Bridge) ProcessWebhook(
 			_ = b.events.MarkProcessed(ctx, channel, msg.IdempotencyKey)
 		}
 		if b.sender != nil && response != nil {
-			if err := b.sender.SendOutbound(ctx, user.Phone, replyMessages(response)); err != nil {
+			if err := b.sender.SendOutbound(ctx, user.Phone, replyMessages(response, b.photos(ctx, response))); err != nil {
 				// The message is processed; a delivery failure must not cause
 				// the provider to redeliver and re-execute it.
 				b.logger.Warn().Err(err).Str("user_id", user.ID).Msg("WhatsApp reply delivery failed")
@@ -149,28 +155,6 @@ func (b *Bridge) ProcessWebhook(
 		last = response
 	}
 	return last, nil
-}
-
-// replyMessages is what a response says on WhatsApp: its text, which already
-// lists any results, and how to answer when it waits for a confirmation. Cards
-// and confirmation data serve the web; sent here they would show internal
-// identifiers.
-func replyMessages(response *domain.ConversationResponse) []whatsappinfra.OutboundMessage {
-	text := strings.TrimSpace(response.Text)
-	if text == "" {
-		return nil
-	}
-	if response.Confirmation != nil {
-		lower := strings.ToLower(text)
-		if strings.HasPrefix(strings.ToLower(response.Language), "fr") {
-			if !strings.Contains(lower, "oui") {
-				text += "\nRépondez « oui » pour confirmer ou « non » pour annuler."
-			}
-		} else if !strings.Contains(lower, "yes") {
-			text += "\nReply “yes” to confirm or “no” to cancel."
-		}
-	}
-	return []whatsappinfra.OutboundMessage{{Type: "text", Text: text}}
 }
 
 // textOnlyResponse answers what cannot be read yet, in the platform's language.

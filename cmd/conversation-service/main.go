@@ -191,6 +191,7 @@ func main() {
 		Events:          postgres.NewWebhookEventStore(db),
 		Processor:       processor,
 		Sender:          waSender,
+		Media:           postgres.NewListingMediaRepository(db),
 		Logger:          logger,
 	})
 	waHandler := api.NewWhatsAppHandler(waBridge, waAdapter)

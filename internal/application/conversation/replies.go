@@ -421,8 +421,8 @@ func welcomeSuggestions(lang string) []string {
 var friendlyParamPromptsFR = map[string]string{
 	"text":           "Bien sûr — que cherchez-vous ? Vous pouvez dire par exemple « un hôtel à Gombe » ou « un iPhone 13 ».",
 	"listing_id":     "Lequel voulez-vous dire ? Répondez avec son numéro dans la liste (par exemple « 2 » ou « le deuxième »).",
-	"start_at":       "Quand voulez-vous commencer ? (par exemple 2026-10-01 14:00)",
-	"end_at":         "Et quand cela doit-il se terminer ? (par exemple 2026-10-03 11:00)",
+	"start_at":       "Quand voulez-vous commencer ? (par exemple « demain 14h » ou « 12/12 »)",
+	"end_at":         "Et quand cela doit-il se terminer ? (par exemple « après-demain 11h » ou « 14/12 »)",
 	"quantity":       "Combien en voulez-vous ?",
 	"vertical":       "Quel type de lieu cherchez-vous — un hôtel, un restaurant, un appartement ?",
 	"location":       "Dans quel quartier dois-je chercher ? (par exemple Gombe)",

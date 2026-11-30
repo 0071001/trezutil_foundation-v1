@@ -149,10 +149,21 @@ func (a *Adapter) parseMessage(msg ProviderMessage, conversationExternalID strin
 	content := &domain.MessageContent{
 		Data: make(map[string]interface{}),
 	}
+	// A tapped button or list row is read as the message it stands for.
+	choice, answersAction := msg.choice()
+	if choice != "" {
+		msgType = domain.MessageTypeText
+	}
 	switch msgType {
 	case domain.MessageTypeText:
 		if msg.Text != nil {
 			content.Text = msg.Text.Body
+		}
+		if choice != "" {
+			content.Text = choice
+		}
+		if answersAction != "" {
+			content.Data[AnswersActionKey] = answersAction
 		}
 	case domain.MessageTypeImage, domain.MessageTypeVideo, domain.MessageTypeAudio, domain.MessageTypeDocument:
 		var mediaURL string
@@ -336,7 +347,40 @@ type ProviderMessage struct {
 	Audio     *ProviderMedia    `json:"audio"`
 	Document  *ProviderMedia    `json:"document"`
 	Location  *ProviderLocation `json:"location"`
+	// Interactive is a tapped reply button or list row; Button a template's.
+	Interactive *ProviderInteractive    `json:"interactive"`
+	Button      *ProviderTemplateButton `json:"button"`
 }
+
+// AnswersActionKey is the message data naming the action a confirmation button
+// answers.
+const AnswersActionKey = "answers_action_id"
+
+type ProviderInteractive struct {
+	ButtonReply *ProviderChoice `json:"button_reply"`
+	ListReply   *ProviderChoice `json:"list_reply"`
+}
+type ProviderChoice struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+type ProviderTemplateButton struct {
+	Text string `json:"text"`
+}
+
+// choice is the message a tapped button or row stands for, if it is one.
+func (m ProviderMessage) choice() (text, actionID string) {
+	switch {
+	case m.Interactive != nil && m.Interactive.ButtonReply != nil:
+		return readChoice(m.Interactive.ButtonReply.ID, m.Interactive.ButtonReply.Title)
+	case m.Interactive != nil && m.Interactive.ListReply != nil:
+		return readChoice(m.Interactive.ListReply.ID, m.Interactive.ListReply.Title)
+	case m.Button != nil:
+		return m.Button.Text, ""
+	}
+	return "", ""
+}
+
 type ProviderText struct {
 	Body       string `json:"body"`
 	PreviewURL bool   `json:"preview_url"`
@@ -376,6 +420,22 @@ type OutboundMessage struct {
 	Body            string           `json:"body,omitempty"`
 	Footer          string           `json:"footer,omitempty"`
 	Buttons         []OutboundButton `json:"buttons,omitempty"`
+	// ImageURL is the public https address of a photo.
+	ImageURL string `json:"image_url,omitempty"`
+	// ListButton opens a list of Sections; Prompt introduces the choices when
+	// Body is sent on its own because it is too long.
+	ListButton string            `json:"list_button,omitempty"`
+	Sections   []OutboundSection `json:"sections,omitempty"`
+	Prompt     string            `json:"prompt,omitempty"`
+}
+type OutboundSection struct {
+	Title string        `json:"title,omitempty"`
+	Rows  []OutboundRow `json:"rows,omitempty"`
+}
+type OutboundRow struct {
+	ID          string `json:"id,omitempty"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
 }
 type OutboundButton struct {
 	ID    string `json:"id,omitempty"`

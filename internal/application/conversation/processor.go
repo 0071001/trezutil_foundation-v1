@@ -72,6 +72,9 @@ type ProcessRequest struct {
 	Locale                string
 	TenantID              string
 	Actor                 domain.CommerceActor
+	// AnswersActionID is set when the message is a button made for one
+	// confirmation: it counts only while that action waits for an answer.
+	AnswersActionID string
 }
 
 // ProcessResult represents the result of processing an inbound message.
@@ -258,6 +261,13 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 		cx.Language = conv.Language
 	}
 	cx.Language = resolveLanguage(req.Locale, cx.Language)
+
+	// A tapped confirmation button answers one precise question: an older button,
+	// still visible in a chat, must never confirm a newer action.
+	if req.AnswersActionID != "" && !(cx.HasPendingConfirmation() && !p.confirmationExpired(cx) && cx.ConfirmationState.ActionID == req.AnswersActionID) {
+		resp := domain.NewConversationResponse(tr(cx.Language, "That button is no longer valid. Nothing was changed.", "Ce bouton n’est plus valable. Rien n’a été modifié."), cx.Language)
+		return &ProcessResult{ConversationID: conv.ID, Response: resp}, nil
+	}
 
 	// 4. Check for pending confirmation (expired confirmations are dropped)
 	if cx.HasPendingConfirmation() {
@@ -902,6 +912,12 @@ func (p *ConversationProcessor) buildConfirmationResponse(
 	resp := domain.NewConversationResponse(tr(language, "Almost there — I just need your go-ahead before I do this.", "Presque terminé — il me faut juste votre accord avant de continuer."), language)
 	resp.Metadata["action_type"] = string(action.ActionType)
 	resp.Metadata["source"] = "confirmation_requested"
+	// Say what is being agreed to: a booking names its dates.
+	start, hasStart := bookingTime(action.Parameters["start_at"])
+	end, hasEnd := bookingTime(action.Parameters["end_at"])
+	if hasStart && hasEnd {
+		resp.Text += fmt.Sprintf(tr(language, "\nFrom %s to %s.", "\nDu %s au %s."), start.Format("02/01 15:04"), end.Format("02/01 15:04"))
+	}
 	resp.SetConfirmation(domain.ConversationConfirmation{
 		ActionID: action.ActionID,
 		Summary:  result.MessageKey,
@@ -931,6 +947,13 @@ func (p *ConversationProcessor) buildClarificationResponse(
 	if sugg := clarificationSuggestions(language, param.Name); len(sugg) > 0 {
 		resp.Metadata["suggestions"] = sugg
 	}
+	if param.Name == "start_at" || param.Name == "end_at" {
+		var start time.Time
+		if param.Name == "end_at" && action != nil {
+			start, _ = bookingTime(action.Parameters["start_at"])
+		}
+		resp.Metadata[DateOptionsKey] = dateOptions(language, param.Name, time.Now().In(platformZone), start)
+	}
 
 	if action != nil {
 		resp.Metadata["action_type"] = string(action.ActionType)
@@ -958,8 +981,8 @@ func (p *ConversationProcessor) missingParamPrompt(lang string, param domain.Mis
 var friendlyParamPrompts = map[string]string{
 	"text":           "Sure — what are you looking for? You can say things like “a hotel in Gombe” or “an iPhone 13”.",
 	"listing_id":     "Which one do you mean? Reply with its number from the list (like “2” or “the second one”).",
-	"start_at":       "When would you like it to start? (for example 2026-10-01 14:00)",
-	"end_at":         "And when should it end? (for example 2026-10-03 11:00)",
+	"start_at":       "When would you like it to start? (for example “tomorrow 2pm” or “12/12”)",
+	"end_at":         "And when should it end? (for example “tomorrow 6pm” or “14/12”)",
 	"quantity":       "How many would you like?",
 	"vertical":       "What kind of place are you after — a hotel, a restaurant, an apartment?",
 	"location":       "Which area should I look in? (for example Gombe)",
