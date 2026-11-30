@@ -34,7 +34,7 @@ export function applyTheme(theme: Theme = current) {
   else root.setAttribute('data-theme', theme)
   // On a phone the mobile design's page colours; on a computer the neutral ones.
   const phone = !!window.matchMedia?.('(max-width: 760px)').matches
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark(theme) ? (phone ? '#080F1A' : '#212121') : (phone ? '#F9F8F5' : '#ffffff'))
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark(theme) ? (phone ? '#141413' : '#212121') : '#ffffff')
 }
 
 export function setTheme(theme: Theme) {
