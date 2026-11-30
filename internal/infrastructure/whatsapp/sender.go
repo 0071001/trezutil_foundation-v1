@@ -63,15 +63,54 @@ func NewSender(cfg SenderConfig) *Sender {
 	return &Sender{cfg: cfg, client: client}
 }
 
-// SendText sends a plain text message to a WhatsApp user (E.164 or wa_id).
+// SendText sends a plain text message to a WhatsApp user (E.164 or wa_id), in
+// several parts when it is longer than WhatsApp accepts.
 func (s *Sender) SendText(ctx context.Context, to, text string) error {
-	return s.post(ctx, map[string]interface{}{
-		"messaging_product": "whatsapp",
-		"recipient_type":    "individual",
-		"to":                strings.TrimPrefix(to, "+"),
-		"type":              "text",
-		"text":              map[string]interface{}{"body": text, "preview_url": false},
-	})
+	for _, part := range splitText(text, maxTextLength) {
+		if err := s.post(ctx, map[string]interface{}{
+			"messaging_product": "whatsapp",
+			"recipient_type":    "individual",
+			"to":                strings.TrimPrefix(to, "+"),
+			"type":              "text",
+			"text":              map[string]interface{}{"body": part, "preview_url": false},
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// maxTextLength is the most characters WhatsApp accepts in one text message.
+const maxTextLength = 4096
+
+// splitText cuts text into parts of at most limit characters, at a line break or
+// a space when one falls in the second half of a part.
+func splitText(text string, limit int) []string {
+	runes := []rune(text)
+	var parts []string
+	for len(runes) > limit {
+		cut := lastBreak(runes[:limit], '\n')
+		if cut == 0 {
+			cut = lastBreak(runes[:limit], ' ')
+		}
+		if cut == 0 {
+			cut = limit
+		}
+		parts = append(parts, string(runes[:cut]))
+		runes = runes[cut:]
+	}
+	return append(parts, string(runes))
+}
+
+// lastBreak is the length up to and including the last sep in the second half of
+// runes, or 0 when there is none.
+func lastBreak(runes []rune, sep rune) int {
+	for i := len(runes); i > len(runes)/2; i-- {
+		if runes[i-1] == sep {
+			return i
+		}
+	}
+	return 0
 }
 
 // SendOutbound delivers the messages produced by the Presenter/Adapter. Rich

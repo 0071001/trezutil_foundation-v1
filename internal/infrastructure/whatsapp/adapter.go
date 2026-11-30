@@ -25,8 +25,8 @@ type Config struct {
 	VerifyToken string
 	// WebhookSecret is the Meta app secret (webhooks received from Meta).
 	WebhookSecret string
-	// KapsoWebhookSecret is the secret key of a Kapso webhook of kind "meta"
-	// (Meta's payload, forwarded and signed by Kapso).
+	// KapsoWebhookSecret is the secret key of a Kapso webhook, whether it sends
+	// Kapso's own payload (kind "kapso") or forwards Meta's (kind "meta").
 	KapsoWebhookSecret string
 }
 
@@ -79,11 +79,19 @@ func (a *Adapter) VerifyWebhookSignature(body []byte, signature string) error {
 	return nil
 }
 
-// ParsePayload parses the raw body into a ProviderPayload.
+// ParsePayload parses the raw body, in Meta's format or Kapso's, into a
+// ProviderPayload.
 func (a *Adapter) ParsePayload(body []byte) (*ProviderPayload, error) {
 	var payload ProviderPayload
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return nil, fmt.Errorf("failed to parse payload: %w", err)
+	}
+	if len(payload.Entry) == 0 {
+		entries, err := kapsoEntries(body)
+		if err != nil {
+			return nil, err
+		}
+		payload.Entry = entries
 	}
 	return &payload, nil
 }
