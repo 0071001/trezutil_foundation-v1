@@ -96,6 +96,26 @@ func replyMessages(response *domain.ConversationResponse, photos []whatsappinfra
 	return append(append([]whatsappinfra.OutboundMessage{}, photos...), message)
 }
 
+// addPaymentLink tells where a new order is paid: payment is not taken in the
+// chat, so "pay it when you're ready" needs a place.
+func (b *Bridge) addPaymentLink(response *domain.ConversationResponse) {
+	if response == nil || b.webURL == "" || response.Metadata["action_type"] != string(domain.ActionCreateOrder) {
+		return
+	}
+	data, _ := response.Metadata["result_data"].(map[string]interface{})
+	id, _ := data["order_id"].(string)
+	if id == "" {
+		return
+	}
+	intro := "To pay it, sign in with this number here:"
+	if strings.HasPrefix(strings.ToLower(response.Language), "fr") {
+		intro = "Pour la payer, connectez-vous avec ce numéro ici :"
+	}
+	response.Text += "\n" + intro + "\n" + b.webURL + "/purchases/" + url.PathEscape(id)
+	// The usual follow-ups ("show my orders") are not things the chat can do.
+	delete(response.Metadata, "suggestions")
+}
+
 // fitButtons reports whether the suggestions can be shown whole as buttons.
 func fitButtons(suggestions []string) bool {
 	if len(suggestions) == 0 || len(suggestions) > whatsappinfra.MaxReplyButtons {

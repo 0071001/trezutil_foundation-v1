@@ -37,6 +37,7 @@ type Bridge struct {
 	processor       InboundProcessor
 	sender          OutboundSender
 	media           domain.ListingMediaRepository
+	webURL          string
 	logger          zerolog.Logger
 }
 
@@ -51,7 +52,10 @@ type BridgeConfig struct {
 	// response (useful for tests, not delivered to users).
 	Sender OutboundSender
 	// Media is optional; with it a listing is shown with its photo.
-	Media  domain.ListingMediaRepository
+	Media domain.ListingMediaRepository
+	// WebURL is the public site, e.g. https://trezutil.com; with it a new order
+	// comes with the page where it is paid.
+	WebURL string
 	Logger zerolog.Logger
 }
 
@@ -65,6 +69,7 @@ func NewBridge(cfg BridgeConfig) *Bridge {
 		processor:       cfg.Processor,
 		sender:          cfg.Sender,
 		media:           cfg.Media,
+		webURL:          strings.TrimRight(cfg.WebURL, "/"),
 		logger:          cfg.Logger,
 	}
 }
@@ -140,6 +145,7 @@ func (b *Bridge) ProcessWebhook(
 				return nil, err
 			}
 			response = result.Response
+			b.addPaymentLink(response)
 		}
 
 		if msg.IdempotencyKey != "" && b.events != nil {

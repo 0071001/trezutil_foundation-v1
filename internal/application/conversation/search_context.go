@@ -290,7 +290,7 @@ func answersMissingParam(name, text string) bool {
 		return false
 	}
 	if strings.HasSuffix(name, "_id") {
-		return words <= 5
+		return words <= 5 && !isNewRequest(text)
 	}
 	switch name {
 	case "start_at", "end_at":
@@ -299,7 +299,9 @@ func answersMissingParam(name, text string) bool {
 		if v, _ := vertical.DefaultCatalog().DetectVertical(text); v != "" {
 			return false // "plutôt un restaurant" changes the request
 		}
-		return words <= 4 && numberWordRe.MatchString(text)
+		// "je cherche un téléphone" holds "un" and is no quantity.
+		_, ok := countAnswer(name, text)
+		return ok
 	}
 	// Free-text answers (a place, a kind of offer): short, and not a request of
 	// its own with a search, booking or buying verb.

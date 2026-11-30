@@ -192,6 +192,7 @@ func main() {
 		Processor:       processor,
 		Sender:          waSender,
 		Media:           postgres.NewListingMediaRepository(db),
+		WebURL:          publicWebURL(),
 		Logger:          logger,
 	})
 	waHandler := api.NewWhatsAppHandler(waBridge, waAdapter)
@@ -514,6 +515,15 @@ func (m *allPacksEnabledRepo) IsPackEnabled(ctx interface{}, orgID string, packC
 
 // supplierPortalURL is where a supplier answers a request: PUBLIC_WEB_URL, else the first allowed web origin.
 func supplierPortalURL() string {
+	base := publicWebURL()
+	if base == "" {
+		return ""
+	}
+	return base + "/supplier/requests"
+}
+
+// publicWebURL is the address people open the site at, or "" when unknown.
+func publicWebURL() string {
 	base := strings.TrimRight(common.Getenv("PUBLIC_WEB_URL", ""), "/")
 	if base == "" {
 		origins := strings.Split(common.Getenv("CORS_ALLOWED_ORIGINS", ""), ",")
@@ -522,7 +532,7 @@ func supplierPortalURL() string {
 	if !strings.HasPrefix(base, "https://") && !strings.HasPrefix(base, "http://") {
 		return ""
 	}
-	return base + "/supplier/requests"
+	return base
 }
 
 // every runs fn now and then at each interval, each run bounded in time.

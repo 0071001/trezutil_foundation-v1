@@ -285,6 +285,10 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 		return p.handleMissingParameterReply(ctx, conv, cx, req)
 	}
 
+	if resp := nothingToConfirm(cx, req.MessageText); resp != nil {
+		return &ProcessResult{ConversationID: conv.ID, Response: resp}, nil
+	}
+
 	// 6. Normal flow: interpret intent → resolve → execute
 	return p.handleNewMessage(ctx, conv, cx, req)
 }
@@ -402,6 +406,53 @@ func (p *ConversationProcessor) saveContext(ctx context.Context, convID string, 
 	return p.contextStore.Save(ctx, convID, *cx)
 }
 
+// orderSummary says what an order to confirm holds, and that confirming it
+// takes no money; "" for another action or an offer not known here.
+func orderSummary(action *domain.CommerceAction, cx *domain.ConversationContext) string {
+	if action.ActionType != domain.ActionCreateOrder {
+		return ""
+	}
+	id, _ := action.Parameters["listing_id"].(string)
+	title, price := "", ""
+	if cx.CurrentListing != nil && cx.CurrentListing.ID == id {
+		title = cx.CurrentListing.Title
+	}
+	for _, item := range cx.ResultItems {
+		if item.ID == id {
+			title, price = item.Title, item.Subtitle
+		}
+	}
+	if title == "" {
+		return ""
+	}
+	if price != "" {
+		title += " (" + price + ")"
+	}
+	quantity := fmt.Sprint(action.Parameters["quantity"])
+	return fmt.Sprintf(tr(cx.Language, "Order: %s × %s. Nothing is paid now.", "Commande : %s × %s. Rien n’est payé maintenant."), quantity, title)
+}
+
+func hasEntity(intent *domain.ConversationIntent, name string) bool {
+	e, ok := intent.GetEntity(name)
+	return ok && (e.Value != "" || e.NormalizedValue != "")
+}
+
+// askWhatToBuy asks for the thing wanted; the answer is searched.
+func (p *ConversationProcessor) askWhatToBuy(ctx context.Context, conv *domain.Conversation, cx *domain.ConversationContext, req *ProcessRequest) (*ProcessResult, error) {
+	search := &domain.ConversationIntent{Name: "PURCHASE_WISH", Confidence: 1, Source: "SYSTEM", ActionType: domain.ActionSearchListings}
+	action := search.ToAction(conv.ID, req.Actor, req.TenantID)
+	action.IdempotencyKey = fmt.Sprintf("action_%s_%s", conv.ID, domain.NewID())
+	missing := []domain.MissingParameter{{Name: "text", Description: "what to buy"}}
+	cx.CurrentIntent, cx.PendingAction, cx.MissingParameters = search, action, missing
+	_ = p.saveContext(ctx, conv.ID, cx)
+
+	resp := domain.NewConversationResponse(tr(cx.Language, "With pleasure! What would you like to buy? For example “a phone” or “a laptop”.",
+		"Avec plaisir ! Que souhaitez-vous acheter ? Par exemple « un téléphone » ou « un ordinateur portable »."), cx.Language)
+	resp.Metadata["source"] = "clarification_requested"
+	resp.Metadata["missing_param"] = "text"
+	return &ProcessResult{ConversationID: conv.ID, Response: resp, RequiresUserInput: true, IsClarification: true, MissingParams: missing}, nil
+}
+
 // handlePendingConfirmation processes a user's response to a confirmation prompt.
 func (p *ConversationProcessor) handlePendingConfirmation(
 	ctx context.Context,
@@ -431,6 +482,18 @@ func (p *ConversationProcessor) handlePendingConfirmation(
 			ConversationID: conv.ID,
 			Response:       resp,
 		}, nil
+
+	case isNewRequest(text):
+		cx.ConfirmationState = domain.ConfirmationFlowState{}
+		cx.PendingAction = nil
+		_ = p.saveContext(ctx, conv.ID, cx)
+		result, err := p.handleNewMessage(ctx, conv, cx, req)
+		if err != nil || result.Response == nil {
+			return result, err
+		}
+		result.Response.Text = tr(cx.Language, "I've set the previous request aside: nothing was confirmed.", "J’ai laissé la demande précédente de côté : rien n’a été confirmé.") +
+			"\n" + result.Response.Text
+		return result, nil
 
 	default:
 		resp := domain.NewConversationResponse(tr(cx.Language, "Just a quick yes or no, please — shall I go ahead?", "Juste un oui ou un non, s’il vous plaît — je continue ?"), cx.Language)
@@ -491,6 +554,15 @@ func (p *ConversationProcessor) handleMissingParameterReply(
 			}, nil
 		}
 		resolvedValue = value
+	}
+
+	switch param.Name {
+	case "nights", "party_size", "quantity":
+		if n, ok := countAnswer(param.Name, req.MessageText); ok {
+			resolvedValue = strconv.Itoa(n)
+		}
+	case "text":
+		resolvedValue = articleRe.ReplaceAllString(resolvedValue, "")
 	}
 
 	if cx.PendingAction != nil {
@@ -555,6 +627,20 @@ func (p *ConversationProcessor) handleNewMessage(
 	if cx.SpecialistCode == "" {
 		if spec := p.resolveSpecialist(intent.ActionType); spec != "" {
 			cx.SpecialistCode = spec
+		}
+	}
+
+	// A wish to buy that names no offer shown starts by finding it.
+	if intent.ActionType == domain.ActionCreateOrder {
+		wish, thing := purchaseWish(req.MessageText)
+		pointed := referencedResultID(req.MessageText, cx)
+		switch {
+		case wish && thing != "" && pointed == "":
+			intent.ActionType, intent.RequiresConfirmation = domain.ActionSearchListings, false
+			intent.Entities = []domain.ConversationEntity{{Name: "text", Value: thing, NormalizedValue: thing, Source: "USER"}}
+		// "je veux acheter", with nothing shown to point at.
+		case (wish && pointed == "") || (len(strings.Fields(req.MessageText)) <= 4 && !hasEntity(intent, "listing_id") && len(cx.ResultItems) == 0 && currentListingID(cx) == ""):
+			return p.askWhatToBuy(ctx, conv, cx, req)
 		}
 	}
 
@@ -754,6 +840,9 @@ func (p *ConversationProcessor) executeAction(
 		result.IsConfirmation = true
 		result.RequiresUserInput = true
 		result.Response = p.buildConfirmationResponse(action, execResult, cx.Language)
+		if summary := orderSummary(action, cx); summary != "" {
+			result.Response.Text += "\n" + summary
+		}
 
 		// Unguessable, single-use token; confirming also requires being the
 		// conversation owner, so disclosing it to that owner is safe.
