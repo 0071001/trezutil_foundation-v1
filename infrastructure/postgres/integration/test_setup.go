@@ -15,8 +15,16 @@ import (
 	_ "github.com/lib/pq"
 )
 
+// testDBName is the database the suite drops and recreates. TREZUTIL_TEST_PG_DB names another one, so two working
+// copies can run the tests on the same server without destroying each other's database.
+var testDBName = func() string {
+	if v := strings.TrimSpace(os.Getenv("TREZUTIL_TEST_PG_DB")); v != "" {
+		return v
+	}
+	return "trezutil_test"
+}()
+
 const (
-	testDBName     = "trezutil_test"
 	migrationsDir  = "../../../migrations"
 	defaultTimeout = 60 * time.Second // setup and cleanup; slow machines (Docker on Windows) need more than 10 s
 )
