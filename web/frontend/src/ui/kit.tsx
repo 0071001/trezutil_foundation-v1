@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { ApiError } from '@/api/client'
 import { Icon, type IconName } from '@/ui/Icon'
 import { LANGUAGES, getLang, locale, switchLanguage, t } from '@/lib/i18n'
+import { newId } from '@/lib/id'
 
 /* Small shared pieces: the logo, badges, and the states every screen needs (loading, error, empty, offline). */
 
@@ -111,10 +112,7 @@ export function initials(name: string): string {
   return ((parts[0]![0] ?? '') + (parts.length > 1 ? parts[parts.length - 1]![0] ?? '' : parts[0]![1] ?? '')).toUpperCase()
 }
 
-export function newId(): string {
-  const c = globalThis.crypto
-  return c?.randomUUID ? c.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
-}
+export { newId }
 
 export const clock = (at: number) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 

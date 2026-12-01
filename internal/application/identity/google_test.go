@@ -59,7 +59,7 @@ func googleTestService(t *testing.T, g *googletest.Google, users *memUsers, ids 
 	t.Helper()
 	svc, err := NewService(Config{
 		Users: users, Challenges: noChallenges{}, Sender: otp.DevLogSender{Logger: zerolog.Nop()},
-		Tokens: domain.NewJWTTokenService(domain.JWTConfig{SecretKey: "unit-secret-unit-secret-unit-secret", AccessTokenTTL: 15 * time.Minute, RefreshTokenTTL: time.Hour}),
+		Tokens:      domain.NewJWTTokenService(domain.JWTConfig{SecretKey: "unit-secret-unit-secret-unit-secret", AccessTokenTTL: 15 * time.Minute, RefreshTokenTTL: time.Hour}),
 		Credentials: users, CodeSecret: "code-secret-for-unit-tests", Logger: zerolog.Nop(), Clock: clock,
 		Google: google.NewVerifier(testClientID).WithJWKSURL(g.Server.URL), Identities: ids,
 	})

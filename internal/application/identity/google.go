@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strconv"
@@ -105,7 +106,28 @@ func (s *Service) verifyGoogle(ctx context.Context, credential, nonce string) (*
 	if nonce == "" || id.Nonce != nonce || !s.checkNonce(nonce) {
 		return nil, ErrGoogleToken
 	}
+	if err := s.useNonce(ctx, nonce); err != nil {
+		return nil, err
+	}
 	return id, nil
+}
+
+// useNonce accepts a checked nonce once: the same credential presented again is refused.
+func (s *Service) useNonce(ctx context.Context, nonce string) error {
+	if s.cfg.Nonces == nil {
+		return nil
+	}
+	sum := sha256.Sum256([]byte(nonce))
+	now := s.cfg.Clock()
+	fresh, err := s.cfg.Nonces.ConsumeNonce(ctx, hex.EncodeToString(sum[:]), now+int64(GoogleNonceTTL/time.Second), now)
+	if err != nil {
+		return err
+	}
+	if !fresh {
+		s.cfg.Logger.Warn().Msg("Google sign-in refused: nonce already used")
+		return ErrGoogleToken
+	}
+	return nil
 }
 
 func displayNameFrom(id *google.Identity) string {

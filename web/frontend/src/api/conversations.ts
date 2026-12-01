@@ -1,6 +1,7 @@
 import { ApiError, http } from '@/api/client'
 import { getLang, t } from '@/lib/i18n'
 import { arr, num, obj, read, str } from '@/api/json'
+import { newId } from '@/lib/id'
 
 export interface ConversationCard {
   id: string
@@ -30,6 +31,8 @@ export interface ConversationReply {
   refs: { order_id: string; reservation_id: string; listing_id: string }
   /** A message sent again whose first delivery is still being answered: ask again in a moment. */
   in_progress: boolean
+  /** What was asked needs an account: the thread offers to sign in and come back. */
+  requires_authentication: boolean
 }
 
 /** What a streamed answer reports while it is produced (POST /conversations/message/stream). */
@@ -81,6 +84,7 @@ export function mapReply(value: unknown): ConversationReply {
     result_items: arr(read(resultData, 'items', 'Items')).map(obj),
     suggestions: arr(metadata.suggestions).map(String).map((x) => x.trim()).filter(Boolean).slice(0, 4),
     in_progress: metadata.in_progress === true,
+    requires_authentication: metadata.requires_authentication === true,
     refs: {
       order_id: str(resultData.order_id) || (str(metadata.action_type) === 'CREATE_ORDER' ? str(read(resultData, 'id', 'ID')) : ''),
       reservation_id: str(resultData.reservation_id) || (str(metadata.action_type) === 'CREATE_RESERVATION' ? str(read(resultData, 'id', 'ID')) : ''),
@@ -96,12 +100,13 @@ function senderExternalID(): string {
   try {
     let id = sessionStorage.getItem(SENDER_KEY)
     if (!id) {
-      id = crypto.randomUUID()
+      id = newId()
       sessionStorage.setItem(SENDER_KEY, id)
     }
     return id
   } catch {
-    return 'web-ephemeral'
+    // Never a shared value: it is what proves a visitor's conversation is theirs.
+    return newId()
   }
 }
 
@@ -109,7 +114,23 @@ export function resetConversationChannel() {
   try { sessionStorage.removeItem(SENDER_KEY) } catch { /* ignore */ }
 }
 
+/** The answer of POST /conversations/claim. */
+export interface ClaimedConversation { conversationId: string; status: string; reply?: ConversationReply }
+
 export const conversationsApi = {
+  /**
+   * Attaches a conversation held before signing in to the account. `sender` (the thread's channel identity, known only
+   * to this browser) is the proof; the server refuses one that belongs to someone else. The reply, when there is one,
+   * puts back the request that sign-in interrupted: a confirmation to approve, never something already done.
+   */
+  async claim(sender: string, conversationId?: string): Promise<ClaimedConversation> {
+    const raw = obj(await http.post<unknown>('/conversations/claim', {
+      sender_external_id: sender, ...(conversationId ? { conversation_id: conversationId } : {}), locale: getLang(),
+    }))
+    const reply = raw.reply ? mapReply(raw.reply) : undefined
+    return { conversationId: str(raw.conversation_id), status: str(raw.status), ...(reply ? { reply } : {}) }
+  },
+
   /**
    * The idempotency key makes a retried send safe (no duplicate side effects). `sender` is the channel identity of
    * the thread: the server keeps one conversation per sender, so a caller holding several threads (the conversational

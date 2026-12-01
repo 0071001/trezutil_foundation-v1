@@ -21,9 +21,22 @@ type WebhookService interface {
 	ProcessWebhook(ctx context.Context, channel domain.Channel, senderPhone string, conversationExternalID string, wabaID string, messages []domain.Message) (*domain.ConversationResponse, error)
 }
 
+// InboundQueue stores incoming messages durably, to be handled afterwards.
+type InboundQueue interface {
+	Accept(ctx context.Context, accountID, sender, conversationRef string, messages []domain.Message) error
+}
+
 type WhatsappHandler struct {
 	service WebhookService
 	adapter *whatsappinfra.Adapter
+	queue   InboundQueue
+}
+
+// WithQueue answers a webhook as soon as its messages are stored, instead of
+// handling them while the provider waits.
+func (h *WhatsappHandler) WithQueue(queue InboundQueue) *WhatsappHandler {
+	h.queue = queue
+	return h
 }
 
 func NewWhatsappHandler(service WebhookService, adapters ...*whatsappinfra.Adapter) *WhatsappHandler {
@@ -131,6 +144,17 @@ func (h *WhatsappHandler) WebhookH(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if len(messages) == 0 {
+				continue
+			}
+			if h.queue != nil {
+				if err := h.queue.Accept(ctx, wabaID, senderPhone, conversationExternalID, messages); err != nil {
+					// Not stored: the provider must send it again.
+					writeJSON(w, ErrorResponse{Error: Error{
+						Code:    "WEBHOOK_NOT_STORED",
+						Message: "The message could not be stored",
+					}}, http.StatusInternalServerError)
+					return
+				}
 				continue
 			}
 

@@ -44,7 +44,8 @@ func (s *WebhookEventStore) TryClaim(ctx context.Context, channel domain.Channel
 	err := s.db.QueryRowContext(ctx, queryInsert, string(channel), "", idempotencyKey).Scan(&id)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			// Event exists, try to claim it by updating from 'pending' to 'processing'
+			// Event exists: claim it again only if it failed, or was left in
+			// processing by a process that stopped.
 			return s.claimExisting(ctx, channel, idempotencyKey)
 		}
 		return false, fmt.Errorf("failed to insert webhook event: %w", err)
@@ -56,19 +57,20 @@ func (s *WebhookEventStore) TryClaim(ctx context.Context, channel domain.Channel
 func (s *WebhookEventStore) claimExisting(ctx context.Context, channel domain.Channel, idempotencyKey string) (bool, error) {
 	query := `UPDATE webhook_events
 	          SET status = 'processing', processed_at = NOW()
-	          WHERE channel = $1 AND idempotency_key = $2 AND status = 'pending'
+	          WHERE channel = $1 AND idempotency_key = $2
+	            AND (status IN ('pending', 'failed') OR (status = 'processing' AND COALESCE(processed_at, created_at) < NOW() - INTERVAL '2 minutes'))
 	          RETURNING status`
 
 	var status string
 	err := s.db.QueryRowContext(ctx, query, string(channel), idempotencyKey).Scan(&status)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			// No row with status='pending' - already claimed or processed
+			// Being processed, or processed
 			return false, nil
 		}
 		return false, fmt.Errorf("failed to claim webhook event: %w", err)
 	}
-	// Successfully claimed existing pending event
+	// Successfully claimed an event to be processed again
 	return true, nil
 }
 

@@ -29,7 +29,8 @@ COPY web/frontend/ ./
 RUN pnpm run typecheck && pnpm run build
 
 # ---- Go services --------------------------------------------------------
-FROM golang:1.26-alpine AS go
+# The patch version is pinned: an older cached "1.26" image would build with known standard library flaws.
+FROM golang:1.26.11-alpine AS go
 WORKDIR /src
 ENV CGO_ENABLED=0 GOFLAGS=-trimpath
 COPY go.mod go.sum ./
@@ -43,7 +44,7 @@ RUN mkdir -p /out && for s in api-gateway identity-service search-service conver
     done
 
 # ---- runtime ------------------------------------------------------------
-FROM alpine:3.20
+FROM alpine:3.22
 RUN apk add --no-cache ca-certificates tzdata && adduser -D -u 10001 trezutil
 WORKDIR /app
 COPY --from=go /out/ /app/bin/

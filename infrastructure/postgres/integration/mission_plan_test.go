@@ -257,6 +257,14 @@ func TestMissionPlans_MigrationDownAndUp(t *testing.T) {
 	}
 	content := string(raw)
 	down := content[strings.Index(content, "-- +goose Down")+len("-- +goose Down"):]
+	// Migrations roll back newest first: 000030 (the step dependencies) rests on the plan_version column this one adds.
+	orch, err := os.ReadFile(filepath.Join(migrationsDir, "000030_mission_orchestration.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.DB.ExecContext(ctx, string(orch)[strings.Index(string(orch), "-- +goose Down")+len("-- +goose Down"):]); err != nil {
+		t.Fatalf("down 000030: %v", err)
+	}
 	if _, err := db.DB.ExecContext(ctx, down); err != nil {
 		t.Fatalf("down: %v", err)
 	}
@@ -271,5 +279,8 @@ func TestMissionPlans_MigrationDownAndUp(t *testing.T) {
 	}
 	if n := missionRows(t, db, `SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'mission_plans'`); n != 1 {
 		t.Fatal("up must create mission_plans again")
+	}
+	if _, err := db.DB.ExecContext(ctx, extractUpSection(string(orch))); err != nil {
+		t.Fatalf("up again 000030: %v", err)
 	}
 }

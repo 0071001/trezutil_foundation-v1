@@ -17,12 +17,12 @@ import (
 )
 
 type Config struct {
-	APIKey         string
-	PhoneNumberID  string
-	WebhookSecret  string
-	BaseURL        string
-	Timeout        time.Duration
-	HTTPClient     *http.Client
+	APIKey        string
+	PhoneNumberID string
+	WebhookSecret string
+	BaseURL       string
+	Timeout       time.Duration
+	HTTPClient    *http.Client
 }
 
 func ConfigFromEnv() Config {

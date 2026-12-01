@@ -36,7 +36,10 @@ func (u users) FindByID(_ context.Context, id string) (*domain.User, error) {
 
 type auditSpy struct{ entries []domain.AuditEntry }
 
-func (a *auditSpy) Record(_ context.Context, e domain.AuditEntry) error { a.entries = append(a.entries, e); return nil }
+func (a *auditSpy) Record(_ context.Context, e domain.AuditEntry) error {
+	a.entries = append(a.entries, e)
+	return nil
+}
 
 func TestAStoredRateWithAnExtraZeroIsNotUsed(t *testing.T) {
 	svc := NewService(&memStore{rates: []domain.ExchangeRate{{Rate: 22500}}}, users{}, nil)

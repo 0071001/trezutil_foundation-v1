@@ -10,8 +10,8 @@ import (
 
 func TestReplyRecordKeepsCardsAndResultsButNeverAConfirmation(t *testing.T) {
 	resp := &domain.ConversationResponse{
-		Text:  "J’ai trouvé 1 offre.",
-		Cards: []domain.ConversationCard{{ID: "lst-1", Type: "listing", Title: "Dell Latitude", Data: map[string]interface{}{"position": 1}}},
+		Text:         "J’ai trouvé 1 offre.",
+		Cards:        []domain.ConversationCard{{ID: "lst-1", Type: "listing", Title: "Dell Latitude", Data: map[string]interface{}{"position": 1}}},
 		Confirmation: &domain.ConversationConfirmation{Summary: "Commander ?"},
 		Metadata: map[string]interface{}{
 			"action_type": "SEARCH_LISTINGS",

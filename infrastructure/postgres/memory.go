@@ -119,7 +119,6 @@ func (s *MemoryStore) SetEnabled(ctx context.Context, userID string, enabled boo
 	return nil
 }
 
-
 func scanMemoryItem(row rowScanner) (*domain.MemoryItem, error) {
 	var item domain.MemoryItem
 	var kind string

@@ -22,6 +22,11 @@ func NormalizePhone(phone string) (string, error) {
 	// Remove all non-digit characters except leading +
 	cleaned := regexp.MustCompile(`[^\d+]`).ReplaceAllString(phone, "")
 
+	// "00243…" is the international prefix, not a local number starting with 0.
+	if strings.HasPrefix(cleaned, "00") {
+		cleaned = "+" + cleaned[2:]
+	}
+
 	// If it starts with +, validate E.164 format
 	if strings.HasPrefix(cleaned, "+") {
 		if phoneRegex.MatchString(cleaned) {

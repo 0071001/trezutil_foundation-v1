@@ -2,7 +2,16 @@ module github.com/trezutil/trezutil
 
 go 1.26.6
 
+toolchain go1.26.11
+
 require github.com/rs/zerolog v1.34.0
+
+require github.com/nyaruka/phonenumbers v1.8.1
+
+require (
+	golang.org/x/text v0.27.0 // indirect
+	google.golang.org/protobuf v1.36.11 // indirect
+)
 
 require (
 	github.com/anthropics/anthropic-sdk-go v1.76.0 // indirect

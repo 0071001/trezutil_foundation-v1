@@ -19,6 +19,13 @@ func SystemClock() int64 {
 	return time.Now().Unix()
 }
 
+// ConversationClaimer attaches a visitor's conversation to an account in one atomic step.
+type ConversationClaimer interface {
+	// ClaimGuest gives the conversation to customerID only while it belongs to nobody; false when it already has an
+	// owner (or does not exist).
+	ClaimGuest(ctx context.Context, conversationID, customerID string, now int64) (bool, error)
+}
+
 // ConversationHistoryItem is one conversation as its owner sees it in a list: what it is about (the first message they
 // wrote) and when it last moved. It carries no commerce data.
 type ConversationHistoryItem struct {

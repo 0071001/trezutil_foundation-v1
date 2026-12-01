@@ -121,7 +121,9 @@ func (h *IdentityHandler) RequestOTPH(w http.ResponseWriter, r *http.Request) {
 	id, expiresAt, err := h.useCases.RequestOTP(r.Context(), req.Phone)
 	switch {
 	case err == nil:
-		writeJSON(w, map[string]interface{}{"request_id": id, "expires_at": isoTime(expiresAt)}, http.StatusOK)
+		// The number as it was understood, so the person can check where the code went.
+		phone, _ := domain.ParsePhone(req.Phone)
+		writeJSON(w, map[string]interface{}{"request_id": id, "expires_at": isoTime(expiresAt), "phone": phone}, http.StatusOK)
 	case errors.Is(err, domain.ErrInvalidPhone):
 		writeJSON(w, ErrorResponse{Error: Error{Code: "INVALID_PHONE", Message: "Enter a valid phone number"}}, http.StatusBadRequest)
 	case errors.Is(err, domain.ErrOTPRateLimited):

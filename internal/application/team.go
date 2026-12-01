@@ -55,7 +55,7 @@ func (u *TeamUseCases) Invite(ctx context.Context, actorID, organizationID, phon
 	if !domain.InvitableRoles[role] || (role == domain.OrganizationRoleAdmin && actorRole != domain.OrganizationRoleOwner) {
 		return "", domain.ErrInvalidRole
 	}
-	normalized, err := domain.NormalizePhone(phone)
+	normalized, err := domain.ParsePhone(phone)
 	if err != nil {
 		return "", domain.ErrInvalidPhone
 	}

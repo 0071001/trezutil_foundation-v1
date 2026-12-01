@@ -163,10 +163,31 @@ func (s *Sender) SendOutbound(ctx context.Context, to string, messages []Outboun
 
 // Send implements domain.OTPProvider by delivering a sign-in code.
 func (s *Sender) Send(ctx context.Context, destination string, code string) error {
+	_, err := s.SendWithReceipt(ctx, destination, code)
+	return err
+}
+
+// SendWithReceipt implements domain.OTPReceiptProvider: it returns the id WhatsApp gave the message ("" when the
+// answer names none: its delivery cannot be followed). An id only says WhatsApp accepted it, not that it arrived.
+func (s *Sender) SendWithReceipt(ctx context.Context, destination string, code string) (string, error) {
+	return s.postID(ctx, s.codeMessage(destination, code))
+}
+
+// codeMessage is the message carrying a sign-in code: the authentication template when one is named (its code is
+// both the body parameter and the copy-code button's), plain text otherwise (delivered only within 24 hours of the
+// person's last message).
+func (s *Sender) codeMessage(destination, code string) map[string]interface{} {
 	if s.cfg.OTPTemplate == "" {
-		return s.SendText(ctx, destination, fmt.Sprintf("Your Trezutil verification code is %s. It expires in 5 minutes. Never share it.", code))
+		return map[string]interface{}{
+			"messaging_product": "whatsapp",
+			"recipient_type":    "individual",
+			"to":                strings.TrimPrefix(destination, "+"),
+			"type":              "text",
+			"text": map[string]interface{}{"preview_url": false,
+				"body": fmt.Sprintf("Your Trezutil verification code is %s. It expires in 5 minutes. Never share it.", code)},
+		}
 	}
-	return s.post(ctx, map[string]interface{}{
+	return map[string]interface{}{
 		"messaging_product": "whatsapp",
 		"recipient_type":    "individual",
 		"to":                strings.TrimPrefix(destination, "+"),
@@ -187,7 +208,7 @@ func (s *Sender) Send(ctx context.Context, destination string, code string) erro
 				},
 			},
 		},
-	})
+	}
 }
 
 func (s *Sender) post(ctx context.Context, payload map[string]interface{}) error {
@@ -223,7 +244,7 @@ func (s *Sender) postID(ctx context.Context, payload map[string]interface{}) (st
 	if resp.StatusCode >= 300 {
 		// Never echo the credentials; the provider body carries only an error code/message.
 		detail, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return "", fmt.Errorf("whatsapp send failed: status %d: %s", resp.StatusCode, strings.TrimSpace(string(detail)))
+		return "", newProviderError(resp.StatusCode, detail)
 	}
 	var out struct {
 		Messages []struct {

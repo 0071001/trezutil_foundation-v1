@@ -4,6 +4,7 @@
  * expiry and the nonce it issued). The browser never holds any secret: the client id is public.
  */
 
+import { getLang } from '@/lib/i18n'
 import { isDark } from '@/lib/theme'
 
 interface GoogleCredentialResponse { credential?: string }
@@ -51,8 +52,13 @@ export async function renderGoogleButton(parent: HTMLElement, opts: { clientId: 
   parent.replaceChildren()
   api.renderButton(parent, {
     type: 'standard', theme: isDark() ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: opts.text ?? 'continue_with',
-    logo_alignment: 'left', locale: 'fr', width: Math.min(400, Math.max(220, parent.clientWidth || 320)),
+    logo_alignment: 'left', locale: getLang(), width: googleButtonWidth(parent),
   })
+}
+
+/** The width asked of Google: the room its holder has, within what Google draws (at most 400 px). */
+export function googleButtonWidth(parent: HTMLElement): number {
+  return Math.floor(Math.min(400, Math.max(200, parent.clientWidth || 320)))
 }
 
 /** After signing out: Google does not sign the person straight back in. */

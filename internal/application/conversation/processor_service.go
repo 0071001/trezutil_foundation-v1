@@ -78,6 +78,15 @@ func (s *ProcessorService) ProcessMessage(ctx context.Context, req *ProcessConve
 	}, nil
 }
 
+// ClaimConversation attaches a visitor's conversation to the signed-in account (claim.go).
+func (s *ProcessorService) ClaimConversation(ctx context.Context, req *ClaimRequest) (string, string, *ProcessConversationResponse, error) {
+	result, err := s.processor.ClaimConversation(ctx, req)
+	if err != nil {
+		return "", "", nil, err
+	}
+	return result.ConversationID, result.Status, s.toResponse(result.Reply), nil
+}
+
 // ConfirmAction confirms a pending action.
 func (s *ProcessorService) ConfirmAction(ctx context.Context, convID, token string, actor domain.CommerceActor) (*ProcessConversationResponse, error) {
 	result, err := s.processor.ConfirmAction(ctx, convID, token, actor)

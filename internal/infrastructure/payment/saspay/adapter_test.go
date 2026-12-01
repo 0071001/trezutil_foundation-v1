@@ -162,7 +162,9 @@ func TestWebhookIsVerifiedAndMappedLikeSasPayDocumentsIt(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	n := &WebhookNormalizer{SecretFor: func(string) string { return "whsec" }, Now: func() time.Time { return now }}
 	body := []byte(`{"event":"transaction.success","data":{"id":"pay-1","status":"SUCCESS","charged":"500.00","currency":"cdf"}}`)
-	header := func(ts int64, b []byte) string { return "t=" + strconv.FormatInt(ts, 10) + ",v1=" + Sign("whsec", ts, b) }
+	header := func(ts int64, b []byte) string {
+		return "t=" + strconv.FormatInt(ts, 10) + ",v1=" + Sign("whsec", ts, b)
+	}
 
 	p, err := n.Normalize("org", header(now.Unix(), body), body)
 	if err != nil || p == nil || p.Status != "captured" || p.ProviderPaymentID != "pay-1" || p.ProviderMessageID != "transaction.success:pay-1" || p.Currency != "CDF" {

@@ -55,7 +55,7 @@ func (m *mem) FindPlan(_ context.Context, id string) (*Plan, error) {
 	return nil, ErrNotFound
 }
 func (m *mem) PlanInUse(_ context.Context, id string) (bool, error) { return m.inUse[id], nil }
-func (m *mem) DeletePlan(_ context.Context, id string) error  { delete(m.plans, id); return nil }
+func (m *mem) DeletePlan(_ context.Context, id string) error        { delete(m.plans, id); return nil }
 func (m *mem) FindSubscription(_ context.Context, id string) (*Subscription, error) {
 	if s, ok := m.subs[id]; ok {
 		c := *s
@@ -78,7 +78,11 @@ func (m *mem) CreateSubscription(_ context.Context, _ string, s *Subscription) e
 	m.subs[s.ID] = &c
 	return nil
 }
-func (m *mem) UpdateSubscription(_ context.Context, s *Subscription) error { c := *s; m.subs[s.ID] = &c; return nil }
+func (m *mem) UpdateSubscription(_ context.Context, s *Subscription) error {
+	c := *s
+	m.subs[s.ID] = &c
+	return nil
+}
 func (m *mem) ActiveSubscriptions(context.Context, string) ([]Subscription, error) {
 	out := []Subscription{}
 	for _, s := range m.subs {
@@ -119,19 +123,26 @@ func (m *mem) CreatePolicy(_ context.Context, p *Policy) error {
 	m.policies[p.ID] = &c
 	return nil
 }
-func (m *mem) UpdatePolicy(_ context.Context, p *Policy) error { c := *p; m.policies[p.ID] = &c; return nil }
-func (m *mem) DeletePolicy(_ context.Context, id string) error  { delete(m.policies, id); return nil }
+func (m *mem) UpdatePolicy(_ context.Context, p *Policy) error {
+	c := *p
+	m.policies[p.ID] = &c
+	return nil
+}
+func (m *mem) DeletePolicy(_ context.Context, id string) error { delete(m.policies, id); return nil }
 func (m *mem) FindCategory(_ context.Context, id string) (*Category, error) {
 	if c, ok := m.cats[id]; ok {
 		return c, nil
 	}
 	return nil, ErrNotFound
 }
-func (m *mem) CategoryUsage(_ context.Context, id string) (int, int, error) { u := m.catUse[id]; return u[0], u[1], nil }
-func (m *mem) UpdateCategory(_ context.Context, c *Category) error         { m.cats[c.ID] = c; return nil }
-func (m *mem) DeleteCategory(_ context.Context, id string) error            { delete(m.cats, id); return nil }
-func (m *mem) CountRole(context.Context, domain.Role) (int, error)          { return m.admins, nil }
-func (m *mem) ListPolicies(context.Context) ([]Policy, error) { return []Policy{}, nil }
+func (m *mem) CategoryUsage(_ context.Context, id string) (int, int, error) {
+	u := m.catUse[id]
+	return u[0], u[1], nil
+}
+func (m *mem) UpdateCategory(_ context.Context, c *Category) error { m.cats[c.ID] = c; return nil }
+func (m *mem) DeleteCategory(_ context.Context, id string) error   { delete(m.cats, id); return nil }
+func (m *mem) CountRole(context.Context, domain.Role) (int, error) { return m.admins, nil }
+func (m *mem) ListPolicies(context.Context) ([]Policy, error)      { return []Policy{}, nil }
 func (m *mem) ListSubscriptions(context.Context, string) ([]SubscriptionRow, error) {
 	return []SubscriptionRow{}, nil
 }
@@ -162,7 +173,10 @@ func (p people) RemoveRole(_ context.Context, id string, r domain.Role) error {
 
 type auditSpy struct{ actions []string }
 
-func (a *auditSpy) Record(_ context.Context, e domain.AuditEntry) error { a.actions = append(a.actions, e.Action); return nil }
+func (a *auditSpy) Record(_ context.Context, e domain.AuditEntry) error {
+	a.actions = append(a.actions, e.Action)
+	return nil
+}
 
 func setup() (*Service, *mem, people, *auditSpy) {
 	m := newMem()

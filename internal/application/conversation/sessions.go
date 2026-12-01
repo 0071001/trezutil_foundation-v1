@@ -52,6 +52,9 @@ const (
 	cmdStart         = "/accueil:"   // followed by a starting point
 )
 
+// negotiateStarter is the starting point offered when a price can be negotiated from the chat.
+const negotiateStarter = "negotiate"
+
 var (
 	greetingRe = regexp.MustCompile(`(?i)^\s*(?:bonjour|bonsoir|bjr|salut|slt|coucou|hello|hi|hey|mbote|jambo|menu|accueil|start)(?:\s+trezutil)?[\s!.,👋🙂]*$`)
 	typedCmds  = map[string]string{
@@ -127,7 +130,7 @@ func (p *ConversationProcessor) enter(ctx context.Context, thread, conv *domain.
 }
 
 func dropQuestions(cx *domain.ConversationContext) {
-	cx.MissingParameters, cx.PendingAction = nil, nil
+	cx.MissingParameters, cx.PendingAction, cx.Haggle = nil, nil, nil
 	cx.ConfirmationState = domain.ConfirmationFlowState{}
 }
 
@@ -182,6 +185,11 @@ func (p *ConversationProcessor) session(ctx context.Context, thread *domain.Conv
 		}
 		p.enter(ctx, thread, other)
 		return answer(other, p.resumed(ctx, other, cx.Language))
+	case command == cmdStart+negotiateStarter && p.negotiator != nil:
+		dropQuestions(cx)
+		resp := p.negotiationIntro(ctx, cx, req.Actor.ID)
+		touch()
+		return answer(conv, resp)
 	case strings.HasPrefix(command, cmdStart):
 		key := strings.TrimPrefix(command, cmdStart)
 		for _, s := range starters {
@@ -212,6 +220,9 @@ func (p *ConversationProcessor) welcomeMenu(ctx context.Context, conv *domain.Co
 	start := MenuSection{Title: tr(lang, "To begin", "Pour commencer")}
 	for _, s := range starters {
 		start.Items = append(start.Items, MenuItem{Title: tr(lang, s.titleEN, s.titleFR), Detail: tr(lang, s.detailEN, s.detailFR), Command: cmdStart + s.key})
+	}
+	if p.negotiator != nil {
+		start.Items = append(start.Items, MenuItem{Title: tr(lang, "Negotiate a price", "Négocier un prix"), Detail: tr(lang, "Ask for the best price", "Demander le meilleur prix"), Command: cmdStart + negotiateStarter})
 	}
 	talks := MenuSection{Title: "Conversations"}
 	if title := p.conversationTitle(ctx, conv.ID, ""); canContinue && title != "" {

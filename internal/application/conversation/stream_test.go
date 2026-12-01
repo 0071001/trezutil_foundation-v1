@@ -13,9 +13,11 @@ import (
 // recordingSink records what a stream would carry, in order.
 type recordingSink struct{ events []string }
 
-func (s *recordingSink) Stage(stage, detail string) { s.events = append(s.events, "stage:"+stage+":"+detail) }
-func (s *recordingSink) Delta(text string)          { s.events = append(s.events, "delta:"+text) }
-func (s *recordingSink) Reset()                     { s.events = append(s.events, "reset") }
+func (s *recordingSink) Stage(stage, detail string) {
+	s.events = append(s.events, "stage:"+stage+":"+detail)
+}
+func (s *recordingSink) Delta(text string) { s.events = append(s.events, "delta:"+text) }
+func (s *recordingSink) Reset()            { s.events = append(s.events, "reset") }
 
 // fakeWriter streams the given pieces, then returns their text (or err).
 type fakeWriter struct {
@@ -209,9 +211,9 @@ func TestNumbersAreGrounded(t *testing.T) {
 		written string
 		ok      bool
 	}{
-		{"Le sac est à 1500 USD", true},       // "1 500" in the facts
-		{"Le sac est à 1 500 USD", true},      // same number, other spacing
-		{"Livraison en 3 jours", false},       // nobody said 3
+		{"Le sac est à 1500 USD", true},        // "1 500" in the facts
+		{"Le sac est à 1 500 USD", true},       // same number, other spacing
+		{"Livraison en 3 jours", false},        // nobody said 3
 		{"Aucune offre pour l’instant.", true}, // no number at all
 		{"Deux offres à 12,50 USD", true},
 	}

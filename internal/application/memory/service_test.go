@@ -70,7 +70,9 @@ func (s *fakeStore) DeleteAll(_ context.Context, userID string) error {
 	s.items = kept
 	return nil
 }
-func (s *fakeStore) Enabled(_ context.Context, userID string) (bool, error) { return !s.disabled[userID], nil }
+func (s *fakeStore) Enabled(_ context.Context, userID string) (bool, error) {
+	return !s.disabled[userID], nil
+}
 func (s *fakeStore) SetEnabled(_ context.Context, userID string, enabled bool) error {
 	s.disabled[userID] = !enabled
 	return nil

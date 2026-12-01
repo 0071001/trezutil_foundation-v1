@@ -31,13 +31,17 @@ type GoogleAuthenticator interface {
 //	POST   /api/v1/auth/google/link         link Google to the signed-in account (same body as sign-in)
 //	DELETE /api/v1/auth/identities/google   unlink (refused when it is the only way to sign in)
 type GoogleAuthHandler struct {
-	google  GoogleAuthenticator
-	users   interface{ Me(context.Context, string) (*domain.User, error) }
+	google GoogleAuthenticator
+	users  interface {
+		Me(context.Context, string) (*domain.User, error)
+	}
 	limiter *common.WindowLimiter
 }
 
 // NewGoogleAuthHandler builds the handler; perIPPer10Min bounds sign-in attempts per address.
-func NewGoogleAuthHandler(g GoogleAuthenticator, users interface{ Me(context.Context, string) (*domain.User, error) }, perIPPer10Min int) *GoogleAuthHandler {
+func NewGoogleAuthHandler(g GoogleAuthenticator, users interface {
+	Me(context.Context, string) (*domain.User, error)
+}, perIPPer10Min int) *GoogleAuthHandler {
 	return &GoogleAuthHandler{google: g, users: users, limiter: common.NewWindowLimiter(perIPPer10Min, 10*time.Minute)}
 }
 

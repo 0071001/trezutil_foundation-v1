@@ -276,11 +276,24 @@ var (
 	numberWordRe = regexp.MustCompile(`(?i)(?:\d|\b(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|seul|seule|one|two|three|four|five|six|seven|eight|nine|ten|alone|couple|semaine|week)\b)`)
 )
 
+// pointsAtSomething reports whether a reply names or designates one thing.
+func pointsAtSomething(text string) bool {
+	return idTokenRe.MatchString(text) || demonstrativeRe.MatchString(text) || resultOrdinalRef.MatchString(strings.ToLower(text)) ||
+		domain.ResolveContextualReference(text, &domain.ConversationContext{}) != nil
+}
+
+var (
+	// A reference or a number: "2", "ORD-123", a copied identifier.
+	idTokenRe       = regexp.MustCompile(`\d`)
+	demonstrativeRe = regexp.MustCompile(`(?i)(?:^|\s)(?:celui|celle|ce|cet|cette|le m[êe]me|la m[êe]me)(?:$|[\s\-.!?,])`)
+)
+
 // answersMissingParam reports whether a reply plausibly answers the question the
 // assistant just asked (for the parameter `name`). A message that is clearly a
 // new request ("un téléphone Samsung max 300 dollars" after "quand cela doit-il
 // se terminer ?") is not an answer and must not be forced into the pending
 // action.
+// An identifier is only answered by something that points at one: "je veux vendre un téléphone" changes the subject.
 func answersMissingParam(name, text string) bool {
 	words := len(strings.Fields(text))
 	if words == 0 {
@@ -290,7 +303,7 @@ func answersMissingParam(name, text string) bool {
 		return false
 	}
 	if strings.HasSuffix(name, "_id") {
-		return words <= 5 && !isNewRequest(text)
+		return words <= 5 && !isNewRequest(text) && pointsAtSomething(text)
 	}
 	switch name {
 	case "start_at", "end_at":

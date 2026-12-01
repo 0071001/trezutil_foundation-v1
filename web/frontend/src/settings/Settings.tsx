@@ -5,7 +5,7 @@ import { toApiError, type ApiError } from '@/api/client'
 import { consoleApi } from '@/api/console'
 import { creditsApi } from '@/api/credits'
 import { MANAGER_ROLES } from '@/api/seller'
-import { renderGoogleButton } from '@/lib/google'
+import { useGoogleButton } from '@/auth/useGoogleButton'
 import { setTheme, useTheme, type Theme } from '@/lib/theme'
 import { locale, switchLanguage, useLang, type Lang, t, tn } from '@/lib/i18n'
 import { useSession } from '@/lib/session'
@@ -329,6 +329,7 @@ function SecuritySection() {
       <Title title={t('Sécurité')}>{t('Tes moyens de connexion : ton numéro (code par WhatsApp) et, si tu l’as lié, ton compte Google.')}</Title>
       <div className="memory-list spaced">
         {user.phone && <div className="memory-item"><span><Icon name="lock" /></span><div><b>{t('Numéro de connexion')}</b><p>{user.phone}{user.verified_at ? t(' · vérifié') : ''}</p></div>{user.verified_at && <Badge tone="green">{t('Vérifié')}</Badge>}</div>}
+        {!user.phone && <PhoneLinkItem />}
         <GoogleLinkItem />
         <div className="memory-item"><span><Icon name="user" /></span><div><b>{t('Compte')}</b><p>{t('Créé le')} {user.created_at ? new Date(user.created_at).toLocaleDateString(locale()) : '—'} {t('· statut :')} {user.status || '—'}</p></div></div>
       </div>
@@ -339,36 +340,30 @@ function SecuritySection() {
 
 /** Google as a way to sign in: shows the linked account, links one (a fresh Google sign-in proves it), or unlinks it. */
 function GoogleLinkItem() {
-  const ids = useAsync(() => authApi.identities(), [])
+  const { user } = useSession()
+  const ids = useAsync(() => authApi.identities(), [user?.phone])
   const holder = useRef<HTMLDivElement>(null)
-  const nonce = useRef('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const linked = ids.data?.google
   const enabled = ids.data?.googleEnabled
-  useEffect(() => {
-    if (!enabled || linked || !holder.current) return
-    let alive = true
-    void (async () => {
+  useGoogleButton(holder, {
+    enabled: !!enabled && !linked, text: 'signin_with',
+    onCredential: async (credential, nonce) => {
+      setBusy(true); setError('')
       try {
-        const providers = await authApi.providers()
-        nonce.current = await authApi.googleNonce()
-        if (!alive || !holder.current) return
-        await renderGoogleButton(holder.current, {
-          clientId: providers.google.clientId, nonce: nonce.current, text: 'signin_with',
-          onCredential: (credential) => {
-            setBusy(true); setError('')
-            void authApi.linkGoogle(credential, nonce.current).then(() => ids.reload(), (err) => {
-              const e = toApiError(err)
-              setError(e.code === 'GOOGLE_LINKED_ELSEWHERE' ? t('Ce compte Google est déjà lié à un autre compte Trezutil.') : t('Google n’a pas pu être lié. Réessaie.'))
-            }).finally(() => setBusy(false))
-          },
-        })
-      } catch { if (alive) setError(t('Google n’est pas disponible pour le moment.')) }
-    })()
-    return () => { alive = false }
-  }, [enabled, linked]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (ids.loading || (!enabled && !linked)) return null
+        await authApi.linkGoogle(credential, nonce)
+        ids.reload()
+        return false
+      } catch (err) {
+        const e = toApiError(err)
+        setError(e.code === 'GOOGLE_LINKED_ELSEWHERE' ? t('Ce compte Google est déjà lié à un autre compte Trezutil.') : t('Google n’a pas pu être lié. Réessaie.'))
+        return true
+      } finally { setBusy(false) }
+    },
+  })
+  // Only the first reading hides the item: hiding it on a later one would take away the place of Google's button.
+  if ((ids.loading && !ids.data) || (!enabled && !linked)) return null
   const unlink = async () => {
     setBusy(true); setError('')
     try { await authApi.unlinkGoogle(); ids.reload() } catch (err) {
@@ -386,6 +381,64 @@ function GoogleLinkItem() {
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>
       {linked && <button type="button" className="secondary-btn small-btn" disabled={busy} onClick={() => void unlink()}>{t('Délier')}</button>}
+    </div>
+  )
+}
+
+/** Adds a WhatsApp number to an account that has none: proven by a code received on that number. */
+function PhoneLinkItem() {
+  const { refreshUser } = useSession()
+  const [phone, setPhone] = useState('')
+  const [code, setCode] = useState('')
+  const [challenge, setChallenge] = useState<{ id: string; phone: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const explain = (err: unknown) => {
+    const e = toApiError(err)
+    if (e.code === 'PHONE_TAKEN') return t('Ce numéro ouvre déjà un autre compte Trezutil (créé par exemple en écrivant sur WhatsApp). Connecte-toi avec ce numéro pour l’utiliser.')
+    if (e.code === 'INVALID_PHONE') return t('Ce numéro n’est pas valide. Écris-le avec l’indicatif du pays, par exemple +243 81 234 5678.')
+    if (e.code === 'INVALID_CODE') return t('Code incorrect ou expiré. Vérifie-le, ou demande un nouveau code.')
+    if (e.code === 'STAFF_PHONE') return t('Le numéro d’un compte de l’équipe est ajouté par la plateforme.')
+    if (e.status === 429) return t('Trop de codes demandés. Réessaie plus tard.')
+    return errorText(e)
+  }
+  const request = async (event: FormEvent) => {
+    event.preventDefault()
+    setBusy(true); setError('')
+    try {
+      const sent = await authApi.requestPhoneCode(phone.trim())
+      setChallenge({ id: sent.request_id, phone: sent.phone || phone.trim() }); setCode('')
+    } catch (err) { setError(explain(err)) } finally { setBusy(false) }
+  }
+  const verify = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!challenge) return
+    setBusy(true); setError('')
+    try {
+      await authApi.verifyPhone(challenge.id, code.trim())
+      await refreshUser()
+    } catch (err) { setError(explain(err)) } finally { setBusy(false) }
+  }
+  return (
+    <div className="memory-item phone-link">
+      <span><Icon name="lock" /></span>
+      <div>
+        <b>{t('Numéro WhatsApp')}</b>
+        <p>{challenge ? t('Code demandé pour le {phone}. Il arrive sur WhatsApp et expire dans quelques minutes.', { phone: challenge.phone }) : t('Ajoute et vérifie ton numéro pour te connecter avec lui et retrouver ton compte sur WhatsApp.')}</p>
+        {!challenge ? (
+          <form className="inline-form" onSubmit={(e) => void request(e)}>
+            <input type="tel" inputMode="tel" autoComplete="tel" aria-label={t('Numéro de téléphone')} placeholder="+243 81 234 5678" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+            <button type="submit" className="secondary-btn small-btn" disabled={busy || phone.replace(/\D/g, '').length < 8}>{t('Recevoir le code')}</button>
+          </form>
+        ) : (
+          <form className="inline-form" onSubmit={(e) => void verify(e)}>
+            <input inputMode="numeric" autoComplete="one-time-code" aria-label={t('Code de connexion')} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} required />
+            <button type="submit" className="primary-btn small-btn" disabled={busy || code.length < 4}>{t('Vérifier')}</button>
+            <button type="button" className="secondary-btn small-btn" onClick={() => { setChallenge(null); setError('') }}>{t('Changer de numéro')}</button>
+          </form>
+        )}
+        {error && <p className="form-error" role="alert">{error}</p>}
+      </div>
     </div>
   )
 }

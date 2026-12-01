@@ -13,14 +13,14 @@ import (
 
 	"github.com/trezutil/trezutil/infrastructure/postgres"
 	"github.com/trezutil/trezutil/internal/api"
-	googleauth "github.com/trezutil/trezutil/internal/infrastructure/google"
+	"github.com/trezutil/trezutil/internal/application"
 	"github.com/trezutil/trezutil/internal/application/adminmanage"
 	"github.com/trezutil/trezutil/internal/application/exchangerate"
-	"github.com/trezutil/trezutil/internal/application/supplieronboarding"
-	"github.com/trezutil/trezutil/internal/application"
 	"github.com/trezutil/trezutil/internal/application/identity"
+	"github.com/trezutil/trezutil/internal/application/supplieronboarding"
 	"github.com/trezutil/trezutil/internal/domain"
 	"github.com/trezutil/trezutil/internal/infrastructure/audit"
+	googleauth "github.com/trezutil/trezutil/internal/infrastructure/google"
 	"github.com/trezutil/trezutil/internal/infrastructure/otp"
 	"github.com/trezutil/trezutil/internal/infrastructure/whatsapp"
 	"github.com/trezutil/trezutil/packages/auth"
@@ -86,6 +86,9 @@ func main() {
 		// Sign in with Google: on when GOOGLE_CLIENT_ID is set (public OAuth client id; no secret is used).
 		Google:     googleVerifier(),
 		Identities: postgres.NewExternalIdentityRepository(db),
+		Nonces:     postgres.NewOTPChallengeRepository(db),
+		// What becomes of the messages carrying the codes (statuses arrive on the WhatsApp webhook).
+		Deliveries: postgres.NewOTPChallengeRepository(db),
 	})
 	if err != nil {
 		log.Fatalf("identity-service: %v", err)
@@ -106,6 +109,8 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v1/auth/request-otp", h.RequestOTPH)
 	mux.HandleFunc("POST /api/v1/auth/verify-otp", h.VerifyOTPH)
+	// Whether the code's message arrived, and adding a WhatsApp number to a signed-in account.
+	api.NewPhoneHandler(svc, common.GetenvInt("OTP_MAX_PER_IP_10MIN", 20)).Register(mux)
 	mux.HandleFunc("POST /api/v1/auth/staff/login", h.StaffLoginH)
 	mux.HandleFunc("POST /api/v1/auth/refresh", h.RefreshH)
 	api.NewGoogleAuthHandler(svc, svc, common.GetenvInt("GOOGLE_SIGN_IN_MAX_PER_IP_10MIN", 30)).Register(mux)
@@ -246,6 +251,10 @@ func buildOTPSender() domain.OTPProvider {
 		Timeout:         10 * time.Second,
 	}
 	if cfg.Configured() {
+		if cfg.OTPTemplate == "" && !database.IsDevelopment() {
+			log := common.Logger("identity-service")
+			log.Warn().Msg("WHATSAPP_OTP_TEMPLATE is empty: codes go as plain text, which WhatsApp delivers only within 24 hours of the person's last message")
+		}
 		return whatsapp.NewSender(cfg)
 	}
 	if database.IsDevelopment() {

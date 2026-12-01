@@ -6,7 +6,8 @@ import { conversationStore, useConversations } from '@/conversation/store'
 import { setMemoryOwner } from '@/memory/memory'
 import { NotificationsDrawer } from '@/notifications/NotificationsDrawer'
 import { CartDrawer } from '@/commerce/CartDrawer'
-import { useCart } from '@/commerce/cart'
+import { cart, useCart } from '@/commerce/cart'
+import { takeCartResume } from '@/auth/progress'
 import { noticePrefs, useNotices } from '@/notifications/notifications'
 import { profileStore } from '@/shell/profile'
 import { Sidebar } from '@/shell/Sidebar'
@@ -115,6 +116,8 @@ function Frame() {
   const platform = mobilePrefs.use().platform
   const [menu, setMenu] = useState(false)
   useEffect(() => { setMenu(false) }, [pathname])
+  // Back from signing in to order: the cart is open again, and nothing is ordered until the person asks.
+  useEffect(() => { if (user && takeCartResume() && cart.count()) setCartOpen(true) }, [user])
   // A short vibration on taps, where the person kept it on.
   useEffect(() => {
     if (!mobile) return

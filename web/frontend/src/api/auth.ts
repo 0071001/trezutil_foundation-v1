@@ -20,12 +20,33 @@ export function mapUser(value: unknown): User {
 export interface OtpChallenge {
   request_id: string
   expires_at: string
+  /** The number as the server understood it. */
+  phone?: string
 }
 
-/** Phone-code sign-in (the only authentication method). */
+/** What is known of the message carrying a code: 'accepted' by WhatsApp is not yet delivered. */
+export type DeliveryStatus = 'unknown' | 'accepted' | 'sent' | 'delivered' | 'read' | 'failed'
+
+/** Sign-in with a code on the phone or with Google: both open the same kind of session. */
 export const authApi = {
+  /** The number goes as typed: the server reads it (any usual form) and answers with the form it will use. */
   requestCode(phone: string): Promise<OtpChallenge> {
     return http.post<OtpChallenge>('/auth/request-otp', { phone })
+  },
+
+  async codeStatus(requestId: string): Promise<DeliveryStatus> {
+    const status = str(obj(await http.post<unknown>('/auth/otp-status', { request_id: requestId })).status)
+    return (['accepted', 'sent', 'delivered', 'read', 'failed'].includes(status) ? status : 'unknown') as DeliveryStatus
+  },
+
+  /** Signed in: sends a code to a number to add to this account. */
+  requestPhoneCode(phone: string): Promise<OtpChallenge> {
+    return http.post<OtpChallenge>('/auth/phone/request-otp', { phone })
+  },
+
+  /** Signed in: adds the number once its code is verified. */
+  async verifyPhone(requestId: string, code: string): Promise<User> {
+    return mapUser(await http.post<unknown>('/auth/phone/verify', { request_id: requestId, code }))
   },
 
   /** Verifies the code and stores the session; returns the signed-in user. */

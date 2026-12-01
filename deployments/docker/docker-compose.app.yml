@@ -7,7 +7,13 @@
 # service stay on the private compose network. Put a TLS-terminating reverse
 # proxy (Caddy, nginx, Traefik) in front of port 8080 in production.
 
+# Container logs are rotated: unbounded, they would fill the disk this host shares with other software.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
 x-service: &service
+  logging: *logging
   image: trezutil:latest
   pull_policy: never # built locally by the migrate service
   restart: unless-stopped
@@ -33,6 +39,7 @@ x-service: &service
 services:
   postgres:
     image: postgres:16-alpine
+    logging: *logging
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-trezutil}
@@ -48,6 +55,7 @@ services:
 
   opensearch:
     image: opensearchproject/opensearch:2.17.1
+    logging: *logging
     restart: unless-stopped
     environment:
       discovery.type: single-node
@@ -145,6 +153,13 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       # "true" lets customers pay their orders by mobile money from WhatsApp (through the payment service).
       WHATSAPP_PAYMENTS: ${WHATSAPP_PAYMENTS:-}
+      # Where a person of the team is reached, as the assistant words it (e.g. an e-mail address or a phone number).
+      SUPPORT_CONTACT: ${SUPPORT_CONTACT:-}
+      # Messages to the assistant accepted per ten minutes, per guest address and per signed-in person (0: no limit).
+      CONVERSATION_GUEST_LIMIT: ${CONVERSATION_GUEST_LIMIT:-120}
+      CONVERSATION_USER_LIMIT: ${CONVERSATION_USER_LIMIT:-90}
+      # WhatsApp messages answered per sender per ten minutes (0: no limit).
+      WHATSAPP_SENDER_LIMIT: ${WHATSAPP_SENDER_LIMIT:-60}
       PAYMENT_SERVICE_URL: http://payment-service:8083
       NEGOTIATION_WHATSAPP_TEMPLATE: ${NEGOTIATION_WHATSAPP_TEMPLATE:-}
       NEGOTIATION_WHATSAPP_TEMPLATE_LANG: ${NEGOTIATION_WHATSAPP_TEMPLATE_LANG:-fr}

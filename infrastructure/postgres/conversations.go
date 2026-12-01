@@ -184,6 +184,23 @@ func unmarshalConversation(u conversationRow) (*domain.Conversation, error) {
 	return conversation, nil
 }
 
+// ClaimGuest attaches a conversation that belongs to nobody to a customer (domain.ConversationClaimer). The condition
+// is part of the update, so of two people claiming at once only one gets it.
+func (r *ConversationStore) ClaimGuest(ctx context.Context, conversationID, customerID string, now int64) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `UPDATE conversations SET customer_id = $2, updated_at = $3 WHERE id = $1 AND customer_id IS NULL`,
+		conversationID, customerID, toTime(now))
+	if err != nil {
+		return false, fmt.Errorf("failed to claim conversation: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("failed to claim conversation: %w", err)
+	}
+	return n == 1, nil
+}
+
+var _ domain.ConversationClaimer = (*ConversationStore)(nil)
+
 // ListByCustomer returns a customer's conversations on one channel, the most recently active first, each titled by
 // the first message the customer wrote. Read-only (GET /api/v1/conversations).
 func (r *ConversationStore) ListByCustomer(ctx context.Context, customerID string, channel domain.Channel, limit int) ([]domain.ConversationHistoryItem, error) {

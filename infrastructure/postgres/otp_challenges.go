@@ -23,9 +23,9 @@ func NewOTPChallengeRepository(db *sql.DB) *OTPChallengeRepository {
 // Create inserts a new challenge.
 func (r *OTPChallengeRepository) Create(ctx context.Context, c *domain.OTPChallenge) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO auth_otp_challenges (id, phone, code_hash, attempts, max_attempts, expires_at, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		c.ID, c.Phone, c.CodeHash, c.Attempts, c.MaxAttempts, toTime(c.ExpiresAt), toTime(c.CreatedAt))
+		INSERT INTO auth_otp_challenges (id, phone, code_hash, attempts, max_attempts, expires_at, created_at, purpose, user_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		c.ID, c.Phone, c.CodeHash, c.Attempts, c.MaxAttempts, toTime(c.ExpiresAt), toTime(c.CreatedAt), c.Purpose, nullString(c.UserID))
 	if err != nil {
 		return fmt.Errorf("failed to create otp challenge: %w", err)
 	}
@@ -38,9 +38,9 @@ func (r *OTPChallengeRepository) FindByID(ctx context.Context, id string) (*doma
 	var expiresAt, createdAt time.Time
 	var consumedAt sql.NullTime
 	err := r.db.QueryRowContext(ctx, `
-		SELECT id, phone, code_hash, attempts, max_attempts, expires_at, consumed_at, created_at
+		SELECT id, phone, code_hash, attempts, max_attempts, expires_at, consumed_at, created_at, purpose, COALESCE(user_id::text, '')
 		FROM auth_otp_challenges WHERE id = $1`, id).
-		Scan(&c.ID, &c.Phone, &c.CodeHash, &c.Attempts, &c.MaxAttempts, &expiresAt, &consumedAt, &createdAt)
+		Scan(&c.ID, &c.Phone, &c.CodeHash, &c.Attempts, &c.MaxAttempts, &expiresAt, &consumedAt, &createdAt, &c.Purpose, &c.UserID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrInvalidOTP
 	}

@@ -177,7 +177,8 @@ export function AssistantMessage(p: AssistantProps) {
   const [reading, setReading] = useState(false)
   const { copied, copy } = useCopy()
   const offers = reply ? offersOf(reply.result_items) : []
-  const trace = reply ? TRACE[reply.action_type] : undefined
+  // An answer asking to sign in names the action it stopped: nothing was prepared, so no step is shown as done.
+  const trace = reply && !reply.requires_authentication ? TRACE[reply.action_type] : undefined
   const questions = reply?.missing_params.filter((q) => q.name !== 'listing_id') ?? []
   const confirmation = reply?.is_confirmation ? reply.confirmation : undefined
   const canRegenerate = latest && !p.busy && conversationStore.canRegenerate(p.conversationId, turn.id)
@@ -225,6 +226,17 @@ export function AssistantMessage(p: AssistantProps) {
 
       {latest && asked && asksForDate(asked) && <DateAnswer key={asked} param={asked} after={p.lastDate} disabled={p.busy} onSend={p.onSend} />}
       {latest && asked && asksForCount(asked) && <CountAnswer key={asked} param={asked} disabled={p.busy} onSend={p.onSend} />}
+
+      {latest && reply.requires_authentication && !p.signedIn && (
+        <div className="approval-box" role="group" aria-label={t('Connexion requise')}>
+          <Icon name="lock" />
+          <div>
+            <b>{t('Connecte-toi pour continuer')}</b>
+            <p>{t('Ta conversation est conservée : tu la retrouves ici après la connexion. Rien n’est lancé sans ta confirmation.')}</p>
+            <div className="approval-actions"><Link className="primary-btn" to={p.signInHref}>{t('Se connecter pour continuer')}</Link></div>
+          </div>
+        </div>
+      )}
 
       {confirmation && (
         <div className={`approval-box ${turn.resolution ? 'resolved' : ''}`} role="group" aria-label={t('Confirmation requise')}>

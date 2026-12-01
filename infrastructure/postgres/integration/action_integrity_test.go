@@ -236,7 +236,7 @@ func TestMigration000039_DownAndUp(t *testing.T) {
 		}
 		return n
 	}
-	if _, err := db.DB.Exec(content[strings.Index(content, "-- +goose Down\n"):]); err != nil || exists() != 0 {
+	if _, err := db.DB.Exec(content[strings.Index(content, "-- +goose Down"):]); err != nil || exists() != 0 {
 		t.Fatalf("down: %v", err)
 	}
 	if _, err := db.DB.Exec(extractUpSection(content)); err != nil || exists() != 2 {

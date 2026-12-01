@@ -93,7 +93,9 @@ func (h *ConversationHandler) parseMessageRequest(r *http.Request) (*conversatio
 	if channel == "" {
 		channel = domain.ChannelWeb
 	}
-	if !channel.IsValid() {
+	// "whatsapp" is reserved for the signed webhook: there the sender is a phone number WhatsApp verified. Here it
+	// would let anyone open (and so take or block) the conversation of a number.
+	if !channel.IsValid() || channel == domain.ChannelWhatsApp {
 		return nil, &ErrorResponse{Error: Error{Code: "INVALID_CHANNEL", Message: "Invalid channel"}}, http.StatusBadRequest
 	}
 	if len(httpReq.MessageText) > maxMessageTextLength {

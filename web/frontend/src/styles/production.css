@@ -339,8 +339,23 @@ a.list-row:hover { background: var(--soft); }
 .supplier-form > .full { grid-column: 1 / -1; }
 
 /* Sign in with Google */
-.google-signin { display: grid; gap: 10px; margin: 18px 0 4px; }
-.google-button { min-height: 44px; display: flex; justify-content: center; }
+.google-signin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 18px 0 4px; }
+/* Google draws its button (40 px high, 400 px wide at most) in a frame of another site; the holder takes the width of
+   the form, which sets the width asked of Google, and keeps its place while the button loads. */
+.google-button { width: 100%; min-width: 0; min-height: 44px; display: flex; justify-content: center; align-items: center; }
+.google-button[hidden] { display: none; }
+/* A frame whose colour scheme differs from the page's (the dark theme) is painted opaque: a white block around the
+   button. Google's frame is a light-scheme document, so the frame element says so too. */
+.google-button iframe { color-scheme: light; }
+/* The sign-in form is as wide as Google's button can be, so every field and the button line up. */
+.onboarding-page .login-card { width: min(460px, 100%); }
+.login-card .form-grid input { min-height: 40px; }
+.login-card .onboarding-actions { flex-wrap: wrap; gap: 10px; }
+.link-btn { border: 0; background: none; padding: 6px 2px; color: var(--green); font: inherit; font-size: var(--fs-13, 13px); font-weight: 600; text-decoration: underline; cursor: pointer; }
+.link-btn:disabled { opacity: .5; cursor: default; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.inline-form input { flex: 1 1 180px; min-width: 0; min-height: 37px; border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; background: var(--surface); color: inherit; }
+.empty-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .google-link .google-button { justify-content: flex-start; margin-top: 8px; }
 .or-divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--fs-14, 14px); margin-top: 6px; }
 .or-divider::before, .or-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }

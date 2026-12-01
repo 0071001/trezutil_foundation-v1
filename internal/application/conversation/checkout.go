@@ -136,19 +136,24 @@ func checkoutReply(cx *domain.ConversationContext, en, fr string, choices ...str
 
 // offerPayment proposes to pay a new order here and now.
 func (p *ConversationProcessor) offerPayment(ctx context.Context, conv *domain.Conversation, cx *domain.ConversationContext, action *domain.CommerceAction, resp *domain.ConversationResponse, result *commerce.ExecuteResult) {
-	if p.payments == nil || replyChannel(ctx, conv) != domain.ChannelWhatsApp || action.ActionType != domain.ActionCreateOrder || resp == nil {
+	if action.ActionType != domain.ActionCreateOrder || resp == nil {
 		return
 	}
 	data, _ := result.Data["data"].(map[string]interface{})
 	orderID, _ := data["order_id"].(string)
 	orgID, _ := data["organization_id"].(string)
 	total, _ := data["total"].(domain.Money)
-	if orderID == "" || orgID == "" || total.AmountMinor <= 0 {
-		return
+	p.proposePayment(ctx, conv, cx, resp, orderID, orgID, total)
+}
+
+// proposePayment adds to a reply the offer to pay an order by mobile money, and reports whether it could be made.
+func (p *ConversationProcessor) proposePayment(ctx context.Context, conv *domain.Conversation, cx *domain.ConversationContext, resp *domain.ConversationResponse, orderID, orgID string, total domain.Money) bool {
+	if p.payments == nil || replyChannel(ctx, conv) != domain.ChannelWhatsApp || orderID == "" || orgID == "" || total.AmountMinor <= 0 {
+		return false
 	}
 	currency := strings.ToUpper(total.Currency)
 	if (currency != "CDF" && currency != "USD") || (currency == "CDF" && total.AmountMinor < minimumCDF) {
-		return // not payable by mobile money: the link to the site remains
+		return false // not payable by mobile money: the link to the site remains
 	}
 	cx.Checkout = &domain.CheckoutState{Step: stepOffer, OrderID: orderID, OrganizationID: orgID,
 		AmountMinor: total.AmountMinor, Currency: currency, UpdatedAt: time.Now().Unix()}
@@ -156,6 +161,7 @@ func (p *ConversationProcessor) offerPayment(ctx context.Context, conv *domain.C
 		"Total : %s. Payer maintenant par mobile money, sans quitter WhatsApp ?"), p.amount(cx.Checkout))
 	resp.Metadata[CheckoutKey] = stepOffer
 	resp.Metadata["suggestions"] = []string{tr(cx.Language, "Pay now", "Payer maintenant"), tr(cx.Language, "Later", "Plus tard")}
+	return true
 }
 
 // continueCheckout reads a message as part of the payment under way. handled is

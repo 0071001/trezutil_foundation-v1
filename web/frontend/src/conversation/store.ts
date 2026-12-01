@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { toApiError, type ApiError } from '@/api/client'
 import { conversationsApi, type ConversationReply } from '@/api/conversations'
+import { forgetGuestVisit, guestVisit, keepForSignIn } from '@/conversation/continuity'
 import { newId } from '@/ui/kit'
 import { t } from '@/lib/i18n'
 
@@ -51,6 +52,8 @@ export interface Conversation {
   remote?: boolean
   /** The operation (mission) opened from this conversation. */
   operationId?: string
+  /** Held before signing in, not yet attached to the account on the server. */
+  claim?: 'pending'
 }
 
 interface State {
@@ -78,11 +81,18 @@ function load(owner: string): Conversation[] {
   }
 }
 
-function persist(s: State) {
+function persistList(owner: string, list: Conversation[]): boolean {
   try {
-    const trimmed = s.conversations.slice(0, MAX_CONVERSATIONS).map((c) => ({ ...c, turns: c.turns.slice(-MAX_TURNS) }))
-    localStorage.setItem(storageKey(s.owner), JSON.stringify(trimmed))
-  } catch { /* storage full or unavailable: the thread still works for this visit */ }
+    const trimmed = list.slice(0, MAX_CONVERSATIONS).map((c) => ({ ...c, turns: c.turns.slice(-MAX_TURNS) }))
+    localStorage.setItem(storageKey(owner), JSON.stringify(trimmed))
+    return true
+  } catch {
+    return false // storage full or unavailable: the thread still works for this visit
+  }
+}
+
+function persist(s: State) {
+  persistList(s.owner, s.conversations)
 }
 
 let state: State = { owner: '', conversations: load(''), pending: {}, confirming: {}, streaming: {} }
@@ -96,6 +106,40 @@ function set(next: Partial<State>, save = true) {
 
 function update(id: string, change: (c: Conversation) => Conversation) {
   set({ conversations: state.conversations.map((c) => (c.id === id ? change(c) : c)) })
+}
+
+/** Changes a conversation of the account that sent a message, even if another account is shown by now. */
+function updateFor(owner: string, id: string, change: (c: Conversation) => Conversation) {
+  if (state.conversations.some((c) => c.id === id)) { update(id, change); return }
+  const list = load(owner)
+  if (list.some((c) => c.id === id)) persistList(owner, list.map((c) => (c.id === id ? change(c) : c)))
+}
+
+/**
+ * Signing in: what the visitor wrote during this visit (and the thread they signed in from) becomes the account's, on
+ * this device first, so it is on screen at once; the server attaches it next (claimPending). Older visitors'
+ * conversations stay where they are: on a shared device they are not handed to whoever signs in. Returns the ids moved.
+ */
+function adopt(owner: string): string[] {
+  const visit = new Set(guestVisit())
+  if (!visit.size) return []
+  const guest = load('')
+  const moving = guest.filter((c) => visit.has(c.id) && c.turns.length)
+  const ids = moving.map((c) => c.id)
+  if (!moving.length) { forgetGuestVisit(); return [] }
+  const mine = load(owner).filter((c) => !moving.some((m) => m.id === c.id || m.sender === c.sender))
+  const merged = [...moving.map((c) => ({ ...c, claim: 'pending' as const })), ...mine].sort((a, b) => b.updatedAt - a.updatedAt)
+  if (!persistList(owner, merged)) return []
+  persistList('', guest.filter((c) => !ids.includes(c.id)))
+  forgetGuestVisit()
+  return ids
+}
+
+/** The claims being asked right now. */
+const claiming = new Set<string>()
+
+function only<T>(record: Record<string, T>, ids: string[]): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([id]) => ids.includes(id)))
 }
 
 function without<T>(record: Record<string, T>, id: string): Record<string, T> {
@@ -159,16 +203,18 @@ function setStreaming(id: string, change: (s: { text: string; stage: string }) =
 async function deliver(id: string, turnId: string, text: string, key: string) {
   const conv = state.conversations.find((c) => c.id === id)
   if (!conv) return
+  const owner = state.owner
+  if (!owner) keepForSignIn(id)
   const controller = new AbortController()
   inFlight.set(id, controller)
   set({ pending: { ...state.pending, [id]: activityLabel(text) }, streaming: { ...state.streaming, [id]: { text: '', stage: '' } } }, false)
   const answered = (reply: ConversationReply) => {
     const answer: Turn = { id: newId(), role: 'assistant', text: reply.text, at: Date.now(), reply }
-    update(id, (c) => ({ ...c, serverId: reply.conversation_id || c.serverId, updatedAt: Date.now(), turns: [...c.turns, answer] }))
+    updateFor(owner, id, (c) => ({ ...c, serverId: reply.conversation_id || c.serverId, updatedAt: Date.now(), turns: [...c.turns, answer] }))
   }
   const failed = (e: ApiError) => {
     const message = e.status === 403 ? t('Cette conversation appartient à un autre compte. Commence-en une nouvelle.') : e.isNetwork ? t('Trezutil est injoignable.') : e.message || t('Le message n’a pas pu être traité.')
-    update(id, (c) => ({ ...c, turns: c.turns.map((x) => (x.id === turnId ? { ...x, failed: { message, network: e.isNetwork, key } } : x)) }))
+    updateFor(owner, id, (c) => ({ ...c, turns: c.turns.map((x) => (x.id === turnId ? { ...x, failed: { message, network: e.isNetwork, key } } : x)) }))
   }
   try {
     let reply = await conversationsApi.sendStream(text, key, conv.sender, {
@@ -187,7 +233,7 @@ async function deliver(id: string, turnId: string, text: string, key: string) {
       // Stopped by the person: what had arrived stays, marked; the whole answer can be read back later.
       const partial = state.streaming[id]?.text.trim() ?? ''
       const turn: Turn = { id: newId(), role: 'assistant', text: partial || t('Réponse interrompue.'), at: Date.now(), interrupted: { key, question: text } }
-      update(id, (c) => ({ ...c, updatedAt: Date.now(), turns: [...c.turns, turn] }))
+      updateFor(owner, id, (c) => ({ ...c, updatedAt: Date.now(), turns: [...c.turns, turn] }))
     } else if (e.isNetwork || e.status === 404 || e.status === 405) {
       // The connection broke (or a server without the streamed route): ask again with the same key, which returns
       // the stored answer and never runs the action a second time.
@@ -198,6 +244,8 @@ async function deliver(id: string, turnId: string, text: string, key: string) {
   } finally {
     inFlight.delete(id)
     set({ pending: without(state.pending, id), streaming: without(state.streaming, id) }, false)
+    // Signed in while the answer was on its way: attach the conversation now that the server has it.
+    if (state.owner && state.conversations.some((c) => c.id === id && c.claim)) void conversationStore.claimPending()
   }
 }
 
@@ -213,11 +261,47 @@ export const conversationStore = {
   },
   get: () => state,
 
-  /** Threads belong to an account: signing in or out shows that account's threads only. */
+  /**
+   * Threads belong to an account: signing in or out shows that account's threads only. Signing in brings along what was
+   * written during this visit before (see adopt), with the answer still on its way if there is one.
+   */
   setOwner(owner: string) {
     if (owner === state.owner) return
-    state = { owner, conversations: load(owner), pending: {}, confirming: {}, streaming: {} }
+    const moved = owner ? adopt(owner) : []
+    state = { owner, conversations: load(owner), pending: only(state.pending, moved), confirming: {}, streaming: only(state.streaming, moved) }
     listeners.forEach((l) => l())
+    if (owner) void conversationStore.claimPending()
+  },
+
+  /**
+   * Asks the server to attach the adopted conversations to the account (POST /conversations/claim) and shows what it
+   * puts back. One refused as someone else's leaves this account; one that could not be asked is tried again later.
+   */
+  async claimPending(): Promise<void> {
+    const owner = state.owner
+    if (!owner) return
+    for (const conv of state.conversations.filter((c) => c.claim === 'pending')) {
+      if (state.owner !== owner) return
+      if (state.pending[conv.id] || claiming.has(conv.id)) continue
+      claiming.add(conv.id)
+      try {
+        const result = await conversationsApi.claim(conv.sender, conv.serverId)
+        updateFor(owner, conv.id, (c) => {
+          const reply = result.reply
+          const token = reply?.confirmation?.token
+          const shown = !reply || (!!token && c.turns.some((x) => x.reply?.confirmation?.token === token))
+          const turns = shown ? c.turns : [...c.turns, { id: newId(), role: 'assistant' as const, text: reply.text, at: Date.now(), reply }]
+          return { ...c, claim: undefined, serverId: result.conversationId || c.serverId, turns, ...(shown ? {} : { updatedAt: Date.now() }) }
+        })
+      } catch (err) {
+        const e = toApiError(err)
+        if (e.status === 403 && state.owner === owner) set({ conversations: state.conversations.filter((c) => c.id !== conv.id) })
+        // 404: the server never received it (its first message did not arrive): nothing to attach.
+        else if (e.status === 404) updateFor(owner, conv.id, (c) => ({ ...c, claim: undefined }))
+      } finally {
+        claiming.delete(conv.id)
+      }
+    }
   },
 
   /** Reads the threads again (another tab changed them), keeping what is in flight here. */

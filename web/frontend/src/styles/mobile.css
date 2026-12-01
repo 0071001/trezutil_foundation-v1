@@ -301,10 +301,11 @@
   /* Sign-in */
   .mx-auth { min-height: 100dvh; display: flex; flex-direction: column; padding: calc(14px + env(safe-area-inset-top)) 22px calc(30px + env(safe-area-inset-bottom)); background: var(--mx-bg); }
   .mx-auth-close { align-self: flex-end; width: 39px; height: 39px; border: 1px solid var(--mx-line); background: var(--mx-card); color: var(--mx-ink); border-radius: 50%; display: grid; place-items: center; padding: 0; }
-  .mx-auth-content { margin: auto 0; text-align: center; }
+  .mx-auth-content { margin: auto; width: 100%; max-width: 400px; text-align: center; }
   .mx-auth-content h1 { font-size: 1.75rem; letter-spacing: -.04em; margin: 0 0 9px; }
   .mx-auth-content > p { color: var(--mx-muted); font-size: 1rem; line-height: 1.5; max-width: 290px; margin: 0 auto 28px; }
-  .mx-auth .google-signin { display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .mx-auth .google-signin { gap: 0; }
+  .mx-auth .link-btn { color: var(--mx-ink); min-height: 48px; font-size: 1rem; margin-top: 6px; }
   .mx-auth input { width: 100%; height: 48px; border-radius: 12px; border: 1px solid var(--mx-border); background: var(--mx-card); color: var(--mx-ink); padding: 0 14px; font: 400 1.0625rem var(--mx-font); outline: none; margin-bottom: 12px; text-align: center; }
   .mx-auth form small { display: block; color: var(--mx-faint); font-size: 0.8125rem; margin-top: 10px; }
   .mx-phone-btn { width: 100%; height: 48px; border-radius: 12px; background: var(--mx-strong); color: var(--mx-on-strong); border: 1px solid var(--mx-strong); display: flex; align-items: center; justify-content: center; gap: 11px; font-size: 1.0625rem; font-weight: 600; }

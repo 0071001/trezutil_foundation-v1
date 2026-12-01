@@ -65,6 +65,10 @@ type Config struct {
 	// OnPhoneSignIn runs after a successful one-time-code sign-in (team invitations become memberships). Its
 	// failure is logged and never fails the sign-in. Optional.
 	OnPhoneSignIn func(ctx context.Context, userID, phone string) error
+	// Deliveries, when set, follows what becomes of the messages carrying the codes (accepted, delivered, failed).
+	Deliveries domain.OTPDeliveryStore
+	// Nonces, when set, makes each Google sign-in nonce usable once.
+	Nonces domain.NonceStore
 }
 
 // Service issues and verifies OTP challenges and manages sessions.
@@ -107,10 +111,15 @@ func NewService(cfg Config) (*Service, error) {
 // RequestOTP issues a new challenge for phone and delivers the code.
 // It returns the challenge ID the client must echo back on verification.
 func (s *Service) RequestOTP(ctx context.Context, rawPhone string) (challengeID string, expiresAt int64, err error) {
-	phone, err := domain.NormalizePhone(rawPhone)
+	phone, err := domain.ParsePhone(rawPhone)
 	if err != nil {
 		return "", 0, domain.ErrInvalidPhone
 	}
+	return s.issueChallenge(ctx, phone, domain.OTPPurposeSignIn, "")
+}
+
+// issueChallenge sends a new code to an E.164 number, for one purpose, within the per-number hourly limit.
+func (s *Service) issueChallenge(ctx context.Context, phone, purpose, userID string) (string, int64, error) {
 	now := s.cfg.Clock()
 
 	recent, err := s.cfg.Challenges.CountSince(ctx, phone, now-3600)
@@ -132,15 +141,16 @@ func (s *Service) RequestOTP(ctx context.Context, rawPhone string) (challengeID 
 		MaxAttempts: s.cfg.MaxAttempts,
 		ExpiresAt:   now + int64(s.cfg.CodeTTL/time.Second),
 		CreatedAt:   now,
+		Purpose:     purpose,
+		UserID:      userID,
 	}
 	challenge.CodeHash = s.hashCode(challenge.ID, code)
 
 	if err := s.cfg.Challenges.Create(ctx, challenge); err != nil {
 		return "", 0, err
 	}
-	if err := s.cfg.Sender.Send(ctx, phone, code); err != nil {
-		s.cfg.Logger.Error().Err(err).Str("challenge_id", challenge.ID).Msg("OTP delivery failed")
-		return "", 0, fmt.Errorf("otp delivery failed: %w", err)
+	if err := s.deliver(ctx, challenge, code); err != nil {
+		return "", 0, err
 	}
 	return challenge.ID, challenge.ExpiresAt, nil
 }
@@ -154,28 +164,11 @@ func (s *Service) VerifyOTP(ctx context.Context, challengeID, code string) (*Ses
 	now := s.cfg.Clock()
 
 	challenge, err := s.cfg.Challenges.FindByID(ctx, challengeID)
-	if err != nil {
+	if err != nil || challenge.Purpose != domain.OTPPurposeSignIn {
 		return nil, domain.ErrInvalidOTP
 	}
-	// Count the attempt before comparing so brute force is bounded even under
-	// concurrent requests.
-	ok, err := s.cfg.Challenges.RegisterAttempt(ctx, challenge.ID, now)
-	if err != nil {
+	if err := s.redeem(ctx, challenge, code, now); err != nil {
 		return nil, err
-	}
-	if !ok {
-		return nil, domain.ErrInvalidOTP
-	}
-	expected := s.hashCode(challenge.ID, code)
-	if !hmac.Equal([]byte(expected), []byte(challenge.CodeHash)) {
-		return nil, domain.ErrInvalidOTP
-	}
-	consumed, err := s.cfg.Challenges.Consume(ctx, challenge.ID, now)
-	if err != nil {
-		return nil, err
-	}
-	if !consumed {
-		return nil, domain.ErrInvalidOTP
 	}
 
 	user, err := s.FindOrCreateVerifiedUser(ctx, challenge.Phone)
@@ -188,6 +181,31 @@ func (s *Service) VerifyOTP(ctx context.Context, challengeID, code string) (*Ses
 		}
 	}
 	return s.issueSession(user)
+}
+
+// redeem checks the code of a challenge and uses the challenge up: a code works once.
+func (s *Service) redeem(ctx context.Context, challenge *domain.OTPChallenge, code string, now int64) error {
+	// Count the attempt before comparing so brute force is bounded even under
+	// concurrent requests.
+	ok, err := s.cfg.Challenges.RegisterAttempt(ctx, challenge.ID, now)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain.ErrInvalidOTP
+	}
+	expected := s.hashCode(challenge.ID, code)
+	if !hmac.Equal([]byte(expected), []byte(challenge.CodeHash)) {
+		return domain.ErrInvalidOTP
+	}
+	consumed, err := s.cfg.Challenges.Consume(ctx, challenge.ID, now)
+	if err != nil {
+		return err
+	}
+	if !consumed {
+		return domain.ErrInvalidOTP
+	}
+	return nil
 }
 
 // Refresh exchanges a refresh token for a new session.

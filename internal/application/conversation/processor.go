@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"github.com/trezutil/trezutil/internal/application/vertical"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -105,6 +105,11 @@ type ConversationProcessor struct {
 	customers          CustomerDirectory
 	webURL             string
 	history            domain.ConversationHistoryReader
+	orders             CustomerOrders
+	reservations       CustomerReservations
+	supportContact     string
+	negotiator         Negotiator
+	listings           ListingReader
 }
 
 // ProcessorConfig configures the ConversationProcessor.
@@ -130,6 +135,12 @@ type ProcessorConfig struct {
 	// History, when set, offers on WhatsApp a welcome menu and the person's
 	// conversations.
 	History domain.ConversationHistoryReader
+	// Orders, when set, answers "where is my order?" from the person's own orders.
+	Orders CustomerOrders
+	// Reservations, when set, lists the person's bookings; SupportContact is where a person of the team is reached
+	// (empty: replies say that no handover is possible yet).
+	Reservations   CustomerReservations
+	SupportContact string
 }
 
 // NewConversationProcessor creates a new ConversationProcessor.
@@ -156,6 +167,9 @@ func NewConversationProcessor(config ProcessorConfig) *ConversationProcessor {
 		customers:          config.Customers,
 		webURL:             strings.TrimRight(config.WebURL, "/"),
 		history:            config.History,
+		orders:             config.Orders,
+		reservations:       config.Reservations,
+		supportContact:     strings.TrimSpace(config.SupportContact),
 	}
 }
 
@@ -297,9 +311,15 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 	// A tapped confirmation button answers one precise question: an older button,
 	// still visible in a chat, must never confirm a newer action.
 	paying := cx.Checkout != nil && cx.Checkout.Step == stepConfirm && cx.Checkout.Token == req.AnswersActionID
-	if req.AnswersActionID != "" && !paying && !(cx.HasPendingConfirmation() && !p.confirmationExpired(cx) && cx.ConfirmationState.ActionID == req.AnswersActionID) {
+	haggling := cx.Haggle != nil && cx.Haggle.Token != "" && cx.Haggle.Token == req.AnswersActionID
+	if req.AnswersActionID != "" && !paying && !haggling && !(cx.HasPendingConfirmation() && !p.confirmationExpired(cx) && cx.ConfirmationState.ActionID == req.AnswersActionID) {
 		resp := domain.NewConversationResponse(tr(cx.Language, "That button is no longer valid. Nothing was changed.", "Ce bouton n’est plus valable. Rien n’a été modifié."), cx.Language)
 		return &ProcessResult{ConversationID: conv.ID, Response: resp}, nil
+	}
+
+	// Asking to negotiate sets aside an action waiting for a yes: nothing of it is done.
+	if cx.HasPendingConfirmation() && p.negotiator != nil && startsNegotiation(req.MessageText) {
+		dropQuestions(cx)
 	}
 
 	// 4. Check for pending confirmation (expired confirmations are dropped)
@@ -313,8 +333,21 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 		}
 	}
 
+	// A message that is part of a negotiation, or asks for one.
+	if result, handled := p.negotiationChat(ctx, conv, cx, req); handled {
+		return result, nil
+	}
+
 	// A message that is part of the payment under way.
 	if result, handled := p.continueCheckout(ctx, conv, cx, req); handled {
+		return result, nil
+	}
+
+	// A question about the person's orders, payments or bookings, whatever was being asked.
+	if result, handled := p.serviceReply(ctx, conv, cx, req); handled {
+		return result, nil
+	}
+	if result, handled := p.orderStatus(ctx, conv, cx, req); handled {
 		return result, nil
 	}
 
@@ -400,10 +433,8 @@ func (p *ConversationProcessor) findOrCreateConversation(ctx context.Context, re
 		if err == nil && conv != nil {
 			switch {
 			case conv.CustomerID == "" && req.Actor.IsAuthenticated():
-				// A guest conversation is claimed when its visitor signs in.
-				conv.CustomerID = req.Actor.ID
-				conv.UpdatedAt = time.Now().Unix()
-				if err := p.convStore.Update(ctx, conv); err != nil {
+				// A guest conversation is claimed when its visitor signs in (claim.go).
+				if _, err := p.claim(ctx, conv, req.Actor); err != nil {
 					return nil, err
 				}
 			case conv.CustomerID != "" && conv.CustomerID != req.Actor.ID:
@@ -580,6 +611,7 @@ func (p *ConversationProcessor) handleMissingParameterReply(
 	if strings.HasSuffix(param.Name, "_id") {
 		// "the second one" -> the ID of the second listed result.
 		resolvedValue, _ = domain.ResolveParameterValue(param.Name, req.MessageText, cx)
+		resolvedValue = p.fullReference(ctx, cx.Language, req.Actor.ID, param.Name, resolvedValue)
 	}
 
 	if param.Name == "start_at" || param.Name == "end_at" {
@@ -852,12 +884,17 @@ func (p *ConversationProcessor) executeAction(
 	actor domain.CommerceActor,
 ) (*ProcessResult, error) {
 	if !actor.IsAuthenticated() && !guestAllowedActions[action.ActionType] {
-		resp := domain.NewConversationResponse(tr(cx.Language, "To go ahead I'll need you signed in — it only takes your phone number. Browsing is open to everyone, but orders, bookings and payments need an account.", "Pour continuer, il faut que vous soyez connecté — il suffit de votre numéro de téléphone. Naviguer est ouvert à tous, mais les commandes, réservations et paiements nécessitent un compte."), cx.Language)
+		resp := domain.NewConversationResponse(tr(cx.Language, "To go ahead I'll need you signed in, with Google or your phone number. Browsing is open to everyone, but orders, bookings and payments need an account. Your conversation is kept.", "Pour continuer, il faut que vous soyez connecté, avec Google ou votre numéro de téléphone. Naviguer est ouvert à tous, mais les commandes, réservations et paiements nécessitent un compte. Votre conversation est conservée."), cx.Language)
 		resp.Metadata["requires_authentication"] = true
 		resp.Metadata["action_type"] = string(action.ActionType)
+		// Kept to be put back to them once signed in (claim.go).
+		cx.BlockedAction, cx.BlockedAt = action, time.Now().Unix()
 		_ = p.saveContext(ctx, conv.ID, cx)
 		return &ProcessResult{ConversationID: conv.ID, Response: resp, RequiresUserInput: true}, nil
 	}
+
+	// The person is doing something else: an earlier request stopped for sign-in is not brought back.
+	cx.BlockedAction, cx.BlockedAt = nil, 0
 
 	SinkFrom(ctx).Stage("acting", string(action.ActionType))
 	execResult, err := p.runtime.Execute(ctx, action, actor)
@@ -877,6 +914,7 @@ func (p *ConversationProcessor) executeAction(
 		result.Response = p.buildSuccessResponse(action, execResult, cx.Language)
 		p.updateContextFromResult(ctx, conv, cx, action, execResult)
 		p.offerPayment(ctx, conv, cx, action, result.Response, execResult)
+		p.offerNegotiation(ctx, conv, cx, action, result.Response)
 		cx.ConfirmationState = domain.ConfirmationFlowState{}
 		cx.PendingAction = nil
 		cx.MissingParameters = nil
@@ -886,6 +924,9 @@ func (p *ConversationProcessor) executeAction(
 		result.RequiresUserInput = true
 		result.Response = p.buildConfirmationResponse(action, execResult, cx.Language)
 		if summary := orderSummary(action, cx); summary != "" {
+			result.Response.Text += "\n" + summary
+		}
+		if summary := p.cancelSummary(ctx, cx.Language, actor.ID, action); summary != "" {
 			result.Response.Text += "\n" + summary
 		}
 
@@ -910,6 +951,7 @@ func (p *ConversationProcessor) executeAction(
 		result.MissingParams = p.extractMissingParams(execResult)
 		cx.MissingParameters = result.MissingParams
 		result.Response = p.buildClarificationResponse(cx.Language, result.MissingParams, action)
+		p.showReferences(ctx, result.Response, result.MissingParams, actor)
 		cx.PendingAction = action
 
 	case domain.ActionResultUnauthorized:
@@ -961,6 +1003,7 @@ func (p *ConversationProcessor) executePendingAction(
 		result.Response = p.buildSuccessResponse(action, execResult, cx.Language)
 		p.updateContextFromResult(ctx, conv, cx, action, execResult)
 		p.offerPayment(ctx, conv, cx, action, result.Response, execResult)
+		p.offerNegotiation(ctx, conv, cx, action, result.Response)
 	} else {
 		result.Response = domain.NewConversationResponse(tr(cx.Language, "I wasn't able to finish that. Could you try again in a moment?", "Je n’ai pas pu terminer. Pouvez-vous réessayer dans un instant ?"), cx.Language)
 	}
@@ -1517,16 +1560,20 @@ func resolveActionTypeKeyword(text string) domain.CommerceActionType {
 		return domain.ActionCheckAvailability
 	}
 
+	// Before the words for booking and buying: "annuler ma réservation" must not book again.
+	if strings.Contains(lower, "cancel") || strings.Contains(lower, "annuler") {
+		if cancelOrderRe.MatchString(lower) {
+			return domain.ActionCancelOrder
+		}
+		return domain.ActionCancelReservation
+	}
+
 	if strings.Contains(lower, "reserve") || strings.Contains(lower, "book") || strings.Contains(lower, "réserv") {
 		return domain.ActionCreateReservation
 	}
 
 	if strings.Contains(lower, "my reservation") || strings.Contains(lower, "view booking") {
 		return domain.ActionGetReservation
-	}
-
-	if strings.Contains(lower, "cancel") || strings.Contains(lower, "annuler") {
-		return domain.ActionCancelReservation
 	}
 
 	if strings.Contains(lower, "buy") || strings.Contains(lower, "order") || strings.Contains(lower, "achet") || strings.Contains(lower, "achèt") || strings.Contains(lower, "achat") || strings.Contains(lower, "command") || strings.Contains(lower, "payer") ||

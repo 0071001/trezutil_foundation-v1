@@ -27,9 +27,52 @@ func watchedPayment(response *domain.ConversationResponse) (conversation.Payment
 	return watch, ok
 }
 
-// watchPayment tells the payer how a payment ended, without them having to ask.
-// A restart forgets it: "vérifier" in the chat still answers, and the payment
-// service settles the order from the provider's webhook.
+// noticeMaxAge is how long after a payment was asked for a restarted service still reports its outcome.
+const noticeMaxAge = 24 * time.Hour
+
+// follow records the notice owed for a payment and starts watching it.
+func (b *Bridge) follow(ctx context.Context, watch conversation.PaymentWatch, phone string) {
+	if b.notices != nil {
+		if err := b.notices.Save(ctx, domain.PaymentNotice{PaymentID: watch.PaymentID, UserID: watch.UserID, OrganizationID: watch.OrganizationID,
+			OrderID: watch.OrderID, Phone: phone, Language: watch.Language}); err != nil {
+			b.logger.Warn().Err(err).Str("payment_id", watch.PaymentID).Msg("WhatsApp payment notice not recorded: a restart would forget it")
+		}
+	}
+	go b.watchPayment(watch, phone)
+}
+
+// ResumePaymentWatches watches again the payments whose outcome had not been reported when the service stopped.
+func (b *Bridge) ResumePaymentWatches(ctx context.Context) error {
+	if b.notices == nil || b.payments == nil || b.sender == nil {
+		return nil
+	}
+	pending, err := b.notices.Pending(ctx, noticeMaxAge)
+	if err != nil {
+		return err
+	}
+	for _, n := range pending {
+		go b.watchPayment(conversation.PaymentWatch{UserID: n.UserID, OrganizationID: n.OrganizationID, OrderID: n.OrderID,
+			PaymentID: n.PaymentID, Language: n.Language}, n.Phone)
+	}
+	if len(pending) > 0 {
+		b.logger.Info().Int("payments", len(pending)).Msg("WhatsApp payment watches resumed")
+	}
+	return nil
+}
+
+func (b *Bridge) forget(paymentID string) {
+	if b.notices == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := b.notices.Delete(ctx, paymentID); err != nil {
+		b.logger.Warn().Err(err).Str("payment_id", paymentID).Msg("WhatsApp payment notice not removed")
+	}
+}
+
+// watchPayment tells the payer how a payment ended, without them having to ask. When it gives up, "vérifier" in the
+// chat still answers, and the payment service settles the order from the provider's webhook.
 func (b *Bridge) watchPayment(watch conversation.PaymentWatch, phone string) {
 	ctx, cancel := context.WithTimeout(context.Background(), b.watchLength)
 	defer cancel()
@@ -38,6 +81,7 @@ func (b *Bridge) watchPayment(watch conversation.PaymentWatch, phone string) {
 	for {
 		select {
 		case <-ctx.Done():
+			b.forget(watch.PaymentID)
 			return
 		case <-ticker.C:
 		}
@@ -62,6 +106,8 @@ func (b *Bridge) watchPayment(watch conversation.PaymentWatch, phone string) {
 		if err := b.sender.SendOutbound(ctx, phone, []whatsappinfra.OutboundMessage{{Type: "text", Text: text}}); err != nil {
 			b.logger.Warn().Err(err).Str("payment_id", watch.PaymentID).Msg("WhatsApp payment notice not delivered")
 		}
+		// Forgotten only once sent (or refused by the channel): a stop in between says it twice rather than never.
+		b.forget(watch.PaymentID)
 		return
 	}
 }

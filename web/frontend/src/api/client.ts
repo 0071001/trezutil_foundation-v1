@@ -53,26 +53,29 @@ export const tokens = {
   },
 }
 
-let refreshInFlight: Promise<boolean> | null = null
+/** 'refused': the server will not renew this session. 'unavailable': it could not be asked, so the session is kept. */
+export type RefreshOutcome = 'renewed' | 'refused' | 'unavailable'
+
+let refreshInFlight: Promise<RefreshOutcome> | null = null
 
 /** Exchanges the refresh token for a new session (single flight). */
-export function refreshSession(): Promise<boolean> {
+export function refreshSession(): Promise<RefreshOutcome> {
   const refreshToken = tokens.refresh()
-  if (!refreshToken) return Promise.resolve(false)
+  if (!refreshToken) return Promise.resolve('refused')
   refreshInFlight ??= fetch(`${API_BASE}/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refresh_token: refreshToken }),
     credentials: 'same-origin',
   })
-    .then(async (res) => {
-      if (!res.ok) return false
+    .then(async (res): Promise<RefreshOutcome> => {
+      if (!res.ok) return res.status === 401 || res.status === 403 || res.status === 400 ? 'refused' : 'unavailable'
       const data = (await res.json()) as Partial<Session>
-      if (!data.tokens?.access_token) return false
+      if (!data.tokens?.access_token) return 'refused'
       tokens.save(data as Session)
-      return true
+      return 'renewed'
     })
-    .catch(() => false)
+    .catch((): RefreshOutcome => 'unavailable')
     .finally(() => { refreshInFlight = null })
   return refreshInFlight
 }
@@ -86,7 +89,7 @@ const inflightGets = new Map<string, Promise<unknown>>()
 
 /** The calls that open a session. They go out without a token: an access token is short-lived, and one left in the
  *  browser by an earlier visit makes the server answer 401 to the sign-in itself, which looked like a wrong password. */
-const SIGN_IN_PATHS = new Set(['/auth/request-otp', '/auth/verify-otp', '/auth/staff/login', '/auth/providers', '/auth/google/nonce', '/auth/google'])
+const SIGN_IN_PATHS = new Set(['/auth/request-otp', '/auth/verify-otp', '/auth/otp-status', '/auth/staff/login', '/auth/providers', '/auth/google/nonce', '/auth/google'])
 
 async function send<T>(method: string, path: string, body: unknown, options: RequestOptions, retried: boolean): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
@@ -123,11 +126,16 @@ async function send<T>(method: string, path: string, body: unknown, options: Req
 
   const data = (await response.json().catch(() => null)) as unknown
 
-  // Access tokens are short-lived: refresh once and replay the request.
-  if (response.status === 401 && token && !retried && !path.startsWith('/auth/')) {
-    if (await refreshSession()) return send<T>(method, path, body, options, true)
-    tokens.clear()
-    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+  // Access tokens are short-lived: refresh once and replay the request. That includes the account's own calls under
+  // /auth (who am I, profile): without it, a page opened after the token expired showed its person signed out. The
+  // sign-in calls carry no token, so they never come here.
+  if (response.status === 401 && token && !retried) {
+    const outcome = await refreshSession()
+    if (outcome === 'renewed') return send<T>(method, path, body, options, true)
+    if (outcome === 'refused') {
+      tokens.clear()
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+    }
   }
 
   if (!response.ok) {
@@ -179,9 +187,12 @@ async function stream(path: string, body: unknown, onEvent: (name: string, data:
       throw broken()
     }
     if (response.status === 401 && token && !retried) {
-      if (await refreshSession()) return stream(path, body, onEvent, signal, true)
-      tokens.clear()
-      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+      const outcome = await refreshSession()
+      if (outcome === 'renewed') return stream(path, body, onEvent, signal, true)
+      if (outcome === 'refused') {
+        tokens.clear()
+        window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+      }
     }
     if (!response.ok || !response.body) {
       const data = (await response.json().catch(() => null)) as unknown

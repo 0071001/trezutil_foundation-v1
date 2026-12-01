@@ -13,7 +13,17 @@ type OTPChallenge struct {
 	ExpiresAt   int64
 	ConsumedAt  *int64
 	CreatedAt   int64
+	// Purpose is what verifying the code does: OTPPurposeSignIn opens a session, OTPPurposeLink adds the number to
+	// the account UserID. A code issued for one is never accepted for the other.
+	Purpose string
+	UserID  string
 }
+
+// The purposes of a one-time code.
+const (
+	OTPPurposeSignIn = ""
+	OTPPurposeLink   = "link"
+)
 
 // OTPChallengeRepository persists OTP challenges.
 type OTPChallengeRepository interface {

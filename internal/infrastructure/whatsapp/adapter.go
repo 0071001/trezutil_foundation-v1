@@ -334,6 +334,18 @@ type ProviderValue struct {
 	Messages      []ProviderMessage      `json:"messages"`
 	Contacts      []ProviderContact      `json:"contacts"`
 	Conversations []ProviderConversation `json:"conversations"`
+	// Statuses report what became of messages we sent: sent, delivered, read or failed.
+	Statuses []ProviderStatus `json:"statuses"`
+}
+
+// ProviderStatus is one status of a message we sent.
+type ProviderStatus struct {
+	ID     string `json:"id"` // the id the send answered with
+	Status string `json:"status"`
+	Errors []struct {
+		Code  int    `json:"code"`
+		Title string `json:"title"`
+	} `json:"errors"`
 }
 type ProviderMessage struct {
 	ID        string            `json:"id"`

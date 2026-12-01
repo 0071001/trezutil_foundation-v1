@@ -204,6 +204,9 @@ func HandleConversationRoutes(handler *ConversationHandler, w http.ResponseWrite
 	method := r.Method
 
 	switch {
+	case path == "/api/v1/conversations/claim" && method == "POST":
+		handler.HandleClaimConversation(w, r)
+		return
 	case path == "/api/v1/conversations/message" && method == "POST":
 		handler.HandleProcessMessage(w, r)
 		return

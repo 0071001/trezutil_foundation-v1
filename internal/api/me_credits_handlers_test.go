@@ -18,7 +18,9 @@ type fakeSpaces struct {
 	ensured int
 }
 
-func (f *fakeSpaces) Find(_ context.Context, userID string) (string, error) { return f.byUser[userID], nil }
+func (f *fakeSpaces) Find(_ context.Context, userID string) (string, error) {
+	return f.byUser[userID], nil
+}
 func (f *fakeSpaces) Ensure(_ context.Context, userID string) (string, error) {
 	f.ensured++
 	return f.byUser[userID], nil

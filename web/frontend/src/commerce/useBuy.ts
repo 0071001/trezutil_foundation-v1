@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { ordersApi } from '@/api/commerce'
+import { resumeCartAfterSignIn } from '@/auth/progress'
 import { toApiError } from '@/api/client'
 import { cart, type CartGroup } from '@/commerce/cart'
 import type { Offer } from '@/commerce/offers'
@@ -29,7 +30,10 @@ export function useBuy() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const signIn = () => navigate(`/login?returnTo=${encodeURIComponent(pathname + search)}`)
+  const signIn = () => {
+    resumeCartAfterSignIn()
+    navigate(`/login?returnTo=${encodeURIComponent(pathname + search)}`)
+  }
 
   /** Orders one offer now and opens the order to pay it. */
   const buyNow = async (offer: Offer, quantity: number) => {

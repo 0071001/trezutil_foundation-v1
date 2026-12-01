@@ -21,6 +21,7 @@ import (
 	"github.com/trezutil/trezutil/internal/application/conversation"
 	"github.com/trezutil/trezutil/internal/application/exchangerate"
 	"github.com/trezutil/trezutil/internal/application/hotel"
+	"github.com/trezutil/trezutil/internal/application/identity"
 	"github.com/trezutil/trezutil/internal/application/memory"
 	"github.com/trezutil/trezutil/internal/application/missionexec"
 	"github.com/trezutil/trezutil/internal/application/missionorch"
@@ -164,6 +165,9 @@ func main() {
 	processor := conversation.NewConversationProcessor(conversation.ProcessorConfig{
 		Payments:          chatPayments,
 		Customers:         userRepo,
+		Orders:            postgres.NewOrderRepository(db),
+		Reservations:      reservationRepo,
+		SupportContact:    common.Getenv("SUPPORT_CONTACT", ""),
 		History:           postgres.NewConversationStore(db),
 		WebURL:            publicWebURL(),
 		Logger:            logger,
@@ -212,9 +216,15 @@ func main() {
 		Media:           postgres.NewListingMediaRepository(db),
 		WebURL:          publicWebURL(),
 		Payments:        chatPayments,
+		Notices:         postgres.NewPaymentNoticeStore(db),
+		SenderLimit:     common.GetenvInt("WHATSAPP_SENDER_LIMIT", 60),
 		Logger:          logger,
 	})
-	waHandler := api.NewWhatsAppHandler(waBridge, waAdapter)
+	// Incoming messages are stored before the webhook is acknowledged, then handled in order, per sender.
+	waWorker := whatsappapp.NewWorker(whatsappapp.WorkerConfig{
+		Inbox: postgres.NewWhatsAppInbox(db), Deliverer: waBridge, Logger: logger,
+	})
+	waHandler := api.NewWhatsAppHandler(waBridge, waAdapter).WithQueue(waWorker)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/conversations/message", convHandler.HandleProcessMessage)
@@ -267,6 +277,19 @@ func main() {
 	})
 	negotiationHandler := api.NewNegotiationHandler(negotiations, logger)
 	negotiationHandler.Register(mux)
+	// The same engine from WhatsApp, where the buyer is also told when suppliers answer.
+	processor.WithNegotiations(negotiations, listingRepo)
+	waBridge.WithNegotiations(negotiations, postgres.NewNegotiationNoticeStore(db))
+	// Messages are handled only once everything they can reach is wired.
+	go waWorker.Run(context.Background())
+	if err := waBridge.ResumePaymentWatches(context.Background()); err != nil {
+		logger.Warn().Err(err).Msg("WhatsApp payment watches not resumed")
+	}
+	go every(30*time.Second, func(ctx context.Context) {
+		if _, err := waBridge.NotifyNegotiations(ctx); err != nil {
+			logger.Warn().Err(err).Msg("negotiation notices to buyers failed")
+		}
+	})
 	deliverer := negotiation.NewDeliverer(negotiationStore, templateSender, common.Getenv("NEGOTIATION_WHATSAPP_TEMPLATE", ""), common.Getenv("NEGOTIATION_WHATSAPP_TEMPLATE_LANG", "fr"), logger)
 	if common.Getenv("NEGOTIATION_WHATSAPP_TEMPLATE", "") == "" {
 		logger.Warn().Msg("NEGOTIATION_WHATSAPP_TEMPLATE not set: suppliers are told in their portal only (WhatsApp messages are recorded as skipped)")
@@ -281,12 +304,15 @@ func main() {
 	mux.HandleFunc("/api/v1/packs", packRoutes)
 	mux.HandleFunc("/api/v1/packs/", packRoutes)
 	mux.HandleFunc("GET /api/v1/webhooks/whatsapp", api.VerifySubscriptionH(common.Getenv("WHATSAPP_VERIFY_TOKEN", "")))
-	mux.HandleFunc("POST /api/v1/webhooks/whatsapp", waHandler.WebhookH)
+	// Message statuses say whether a sign-in code (sent by identity-service) really arrived.
+	mux.HandleFunc("POST /api/v1/webhooks/whatsapp", api.WithDeliveryStatuses(waAdapter,
+		identity.NewDeliveryTracker(postgres.NewOTPChallengeRepository(db), logger), waHandler.WebhookH))
 	mux.Handle("GET /metrics", observability.MetricsHandler())
 	mux.HandleFunc("GET /healthz", common.HealthHandler)
 	mux.HandleFunc("GET /readyz", common.ReadyHandler(db))
 
-	srv := common.NewServer(":"+common.Getenv("HTTP_PORT", common.Getenv("PORT", "8091")), common.Observe("conversation-service", logger, authn.Middleware(mux)))
+	srv := common.NewServer(":"+common.Getenv("HTTP_PORT", common.Getenv("PORT", "8091")), common.Observe("conversation-service", logger, authn.Middleware(api.LimitMessages(
+		common.GetenvInt("CONVERSATION_GUEST_LIMIT", 120), common.GetenvInt("CONVERSATION_USER_LIMIT", 90), mux))))
 	if err := common.Run(srv, logger, "conversation-service"); err != nil {
 		log.Fatalf("conversation-service: %v", err)
 	}

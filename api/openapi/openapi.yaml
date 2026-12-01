@@ -81,6 +81,134 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /auth/otp-status:
+    post:
+      summary: What became of the message carrying a one-time code
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request_id]
+              properties:
+                request_id: { type: string }
+      responses:
+        '200':
+          description: 'status: accepted, sent, delivered, read, failed or unknown; error_code when failed'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+                  error_code: { type: string }
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/phone/request-otp:
+    post:
+      summary: Send a code to a number to add to the signed-in account
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRequestOTP'
+      responses:
+        '200':
+          description: Code requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthOTPResponse'
+        '409':
+          description: PHONE_ALREADY_SET
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: OTP_DELIVERY_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/phone/verify:
+    post:
+      summary: Add the verified number to the signed-in account
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthVerifyOTP'
+      responses:
+        '200':
+          description: The account with its number
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: INVALID_CODE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: PHONE_TAKEN or PHONE_ALREADY_SET
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /conversations/claim:
+    post:
+      summary: Attach a conversation held before signing in to the account
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sender_external_id]
+              properties:
+                sender_external_id: { type: string }
+                conversation_id: { type: string }
+                locale: { type: string }
+      responses:
+        '200':
+          description: 'conversation_id, status (claimed or already_owned) and, when an interrupted request is put back, reply'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  conversation_id: { type: string }
+                  status: { type: string }
+                  reply: { type: object }
+        '403':
+          description: The conversation belongs to another account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No such conversation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /auth/staff/login:
     post:
       summary: Platform staff sign-in with email and password

@@ -87,10 +87,10 @@ function DesktopWelcome() {
 
 export function Thread() {
   const { id = '' } = useParams()
-  const { signedIn } = useSession()
+  const { signedIn, user } = useSession()
   const location = useLocation()
   const navigate = useNavigate()
-  const { conversations, pending, confirming, streaming } = useConversations()
+  const { owner, conversations, pending, confirming, streaming } = useConversations()
   const conv = conversations.find((c) => c.id === id)
   const [draft, setDraft] = useState(() => (location.state as { draft?: string } | null)?.draft ?? '')
   const [opening, setOpening] = useState(false)
@@ -152,9 +152,16 @@ export function Thread() {
   }, [conv?.id])
 
   if (!conv) {
+    // The account is still being read, or its conversations are about to be shown: not "missing" yet.
+    if (user === undefined || (user && owner !== user.id)) return <div className="chat-layout"><Loading label={t('Chargement de la conversation…')} /></div>
     return (
       <div className="chat-layout">
-        <Empty icon="message" title={t('Cette conversation n’est pas sur cet appareil')} action={<Link className="primary-btn" to="/">{t('Nouvelle conversation')}</Link>}>
+        <Empty icon="message" title={t('Cette conversation n’est pas sur cet appareil')} action={(
+          <div className="empty-actions">
+            {!signedIn && <Link className="primary-btn" to={`/login?returnTo=${encodeURIComponent(location.pathname)}`}>{t('Se connecter')}</Link>}
+            <Link className={signedIn ? 'primary-btn' : 'secondary-btn'} to="/">{t('Nouvelle conversation')}</Link>
+          </div>
+        )}>
           {t('Les conversations sont conservées sur l’appareil où elles ont eu lieu, pour le compte qui les a tenues.')}
         </Empty>
       </div>

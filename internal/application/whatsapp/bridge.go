@@ -11,6 +11,7 @@ import (
 	"github.com/trezutil/trezutil/internal/application/identity"
 	"github.com/trezutil/trezutil/internal/domain"
 	whatsappinfra "github.com/trezutil/trezutil/internal/infrastructure/whatsapp"
+	"github.com/trezutil/trezutil/packages/common"
 )
 
 // InboundProcessor is the channel-neutral conversation engine.
@@ -39,9 +40,15 @@ type Bridge struct {
 	media           domain.ListingMediaRepository
 	webURL          string
 	payments        domain.ChatPaymentGateway
-	watchInterval   time.Duration
-	watchLength     time.Duration
-	logger          zerolog.Logger
+	notices         domain.PaymentNoticeStore
+	// Set by WithNegotiations.
+	negotiations       NegotiationReader
+	negotiationNotices domain.NegotiationNoticeStore
+	failedNotices      map[string]int
+	limit, warnings    *common.WindowLimiter
+	watchInterval      time.Duration
+	watchLength        time.Duration
+	logger             zerolog.Logger
 }
 
 // BridgeConfig configures a Bridge.
@@ -62,12 +69,17 @@ type BridgeConfig struct {
 	// Payments, when set, is read to report how a payment asked for in the chat
 	// ended.
 	Payments domain.ChatPaymentGateway
-	Logger   zerolog.Logger
+	// Notices, when set, keeps the payments still to be reported, so that a restart does not forget them.
+	Notices domain.PaymentNoticeStore
+	// SenderLimit, when positive, is how many messages one person is answered in ten minutes: each may call a paid
+	// model.
+	SenderLimit int
+	Logger      zerolog.Logger
 }
 
 // NewBridge creates a Bridge.
 func NewBridge(cfg BridgeConfig) *Bridge {
-	return &Bridge{
+	b := &Bridge{
 		adapter:         cfg.Adapter,
 		channelAccounts: cfg.ChannelAccounts,
 		users:           cfg.Users,
@@ -77,10 +89,31 @@ func NewBridge(cfg BridgeConfig) *Bridge {
 		media:           cfg.Media,
 		webURL:          strings.TrimRight(cfg.WebURL, "/"),
 		payments:        cfg.Payments,
+		notices:         cfg.Notices,
 		watchInterval:   defaultWatchInterval,
 		watchLength:     defaultWatchLength,
 		logger:          cfg.Logger,
 	}
+	if cfg.SenderLimit > 0 {
+		b.limit = common.NewWindowLimiter(cfg.SenderLimit, senderWindow)
+		b.warnings = common.NewWindowLimiter(1, senderWindow)
+	}
+	return b
+}
+
+// senderWindow is the period SenderLimit counts over.
+const senderWindow = 10 * time.Minute
+
+// tooMany reports whether a person has sent more than is answered, with the reply that says so, given once per period.
+func (b *Bridge) tooMany(userID string) (bool, *domain.ConversationResponse) {
+	if b.limit == nil || b.limit.Allow(userID) {
+		return false, nil
+	}
+	b.logger.Warn().Str("event", "whatsapp_sender_limited").Str("user_id", userID).Msg("WhatsApp message not handled: too many from this sender")
+	if !b.warnings.Allow(userID) {
+		return true, nil
+	}
+	return true, domain.NewConversationResponse("Vous avez envoyé beaucoup de messages en peu de temps. Rien n’a été modifié ; réessayez dans quelques minutes.", "fr")
 }
 
 // VerifyWebhook checks the webhook's HMAC signature (Meta or Kapso).
@@ -96,9 +129,26 @@ func (b *Bridge) ProcessWebhook(
 	ctx context.Context,
 	channel domain.Channel,
 	senderPhone string,
-	conversationExternalID string,
+	_ string,
 	wabaID string,
 	messages []domain.Message,
+) (*domain.ConversationResponse, error) {
+	return b.handle(ctx, channel, senderPhone, wabaID, messages, nil, nil)
+}
+
+// handle answers messages. rewrite, when set, may replace an answer before it is
+// sent; delivered, when set, learns whether sending it worked. A message counts
+// as processed only after its answer was sent, so a stop in between sends it
+// again rather than losing it (nothing is executed twice: the stored answer is
+// replayed).
+func (b *Bridge) handle(
+	ctx context.Context,
+	channel domain.Channel,
+	senderPhone string,
+	wabaID string,
+	messages []domain.Message,
+	rewrite func(*domain.ConversationResponse) *domain.ConversationResponse,
+	delivered func(error),
 ) (*domain.ConversationResponse, error) {
 	if wabaID == "" {
 		return nil, fmt.Errorf("WhatsApp Business Account ID required for tenant resolution")
@@ -131,7 +181,9 @@ func (b *Bridge) ProcessWebhook(
 		}
 
 		var response *domain.ConversationResponse
-		if msg.Type != domain.MessageTypeText || msg.Content == nil || strings.TrimSpace(msg.Content.Text) == "" {
+		if limited, notice := b.tooMany(user.ID); limited {
+			response = notice
+		} else if msg.Type != domain.MessageTypeText || msg.Content == nil || strings.TrimSpace(msg.Content.Text) == "" {
 			response = textOnlyResponse()
 		} else {
 			answersAction, _ := msg.Content.Data[whatsappinfra.AnswersActionKey].(string)
@@ -157,19 +209,30 @@ func (b *Bridge) ProcessWebhook(
 			b.addPaymentLink(response)
 		}
 
+		if rewrite != nil && response != nil {
+			response = rewrite(response)
+		}
+		watch, watched := watchedPayment(response)
+		followed, following := watchedNegotiation(response)
+		if b.sender != nil && response != nil {
+			err := b.sender.SendOutbound(ctx, user.Phone, replyMessages(response, b.photos(ctx, response)))
+			if err != nil {
+				// The message is processed; a delivery failure must not cause
+				// it to be executed again.
+				b.logger.Warn().Err(err).Str("user_id", user.ID).Msg("WhatsApp reply delivery failed")
+			}
+			if delivered != nil {
+				delivered(err)
+			}
+		}
 		if msg.IdempotencyKey != "" && b.events != nil {
 			_ = b.events.MarkProcessed(ctx, channel, msg.IdempotencyKey)
 		}
-		watch, watched := watchedPayment(response)
-		if b.sender != nil && response != nil {
-			if err := b.sender.SendOutbound(ctx, user.Phone, replyMessages(response, b.photos(ctx, response))); err != nil {
-				// The message is processed; a delivery failure must not cause
-				// the provider to redeliver and re-execute it.
-				b.logger.Warn().Err(err).Str("user_id", user.ID).Msg("WhatsApp reply delivery failed")
-			}
+		if following {
+			b.followNegotiation(context.WithoutCancel(ctx), followed, user.Phone)
 		}
 		if watched && b.payments != nil && b.sender != nil {
-			go b.watchPayment(watch, user.Phone)
+			b.follow(context.WithoutCancel(ctx), watch, user.Phone)
 		}
 		last = response
 	}

@@ -54,9 +54,9 @@ Il ne modifie et ne supprime rien.
 
 L'intégration ne dispose d'aucune API de remboursement, d'annulation ni de capture chez SasPay : une demande de
 remboursement d'un paiement SasPay est refusée (`REFUND_REFUSED`). Un remboursement fait à la main dans le tableau de
-bord SasPay n'est pas connu de Trezutil. Tant que ce point n'est pas tranché (voir
-`docs/architecture/ADR_PAYMENT_COLLECTION_AND_SETTLEMENT.md`), chaque remboursement manuel doit être consigné hors de
-Trezutil avec la référence du paiement.
+bord SasPay n'est pas connu de Trezutil. Tant que le modèle d'encaissement et de reversement n'est pas décidé (aucun
+document ne l'arrête encore), chaque remboursement manuel doit être consigné hors de Trezutil avec la référence du
+paiement.
 
 Non vérifié : la durée pendant laquelle SasPay conserve une clé d'idempotence, et même qu'il la respecte. À confirmer
 par écrit auprès de SasPay.

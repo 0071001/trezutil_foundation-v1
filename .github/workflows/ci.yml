@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, "feature/**", "deploy/**", "fix/**", "audit/**", "web/**"]
   pull_request:
 
 jobs:
@@ -70,6 +70,31 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm exec vitest run
       - run: pnpm run build
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # Fails on a known vulnerability the code actually calls (standard library and modules).
+      - name: Go vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      # What ships to browsers; development tools are listed by `pnpm audit` but do not fail the build.
+      - name: Web dependencies
+        working-directory: web/frontend
+        run: pnpm audit --prod --audit-level high
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The deployed image builds
+        run: docker build -f deployments/docker/Dockerfile -t trezutil:ci .
 
   api-contract:
     runs-on: ubuntu-latest

@@ -21,7 +21,14 @@ import (
 	"github.com/trezutil/trezutil/internal/domain"
 )
 
-const reservationTestDBName = "trezutil_reservation_test"
+// reservationTestDBName is the database these tests drop and recreate. TREZUTIL_TEST_PG_DB gives another prefix, so two
+// working copies can run the tests on the same server without destroying each other's database.
+var reservationTestDBName = func() string {
+	if v := strings.TrimSpace(os.Getenv("TREZUTIL_TEST_PG_DB")); v != "" {
+		return v + "_reservations"
+	}
+	return "trezutil_reservation_test"
+}()
 
 func testUUID() string {
 	b := make([]byte, 16)

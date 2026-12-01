@@ -21,12 +21,18 @@ type ConversationContext struct {
 	SpecialistCode         AISpecialistCode      `json:"specialist_code,omitempty"`
 	PackCode               PackCode              `json:"pack_code,omitempty"`
 	Language               string                `json:"language,omitempty"`
-	LastActivityAt         int64                 `json:"last_activity_at"`
+	// Haggle is the negotiation prepared or followed in the chat.
+	Haggle         *ChatNegotiation `json:"negotiation,omitempty"`
+	LastActivityAt int64            `json:"last_activity_at"`
 	// ActiveConversationID, on a messaging thread's own conversation, names the
 	// conversation the thread currently continues; empty means itself.
 	ActiveConversationID string `json:"active_conversation_id,omitempty"`
 	// Checkout is the payment of an order carried on in the chat.
 	Checkout *CheckoutState `json:"checkout,omitempty"`
+	// BlockedAction is the request a visitor made that needs an account, put back to them once they sign in (never
+	// run by signing in); BlockedAt is when it was stopped.
+	BlockedAction *CommerceAction `json:"blocked_action,omitempty"`
+	BlockedAt     int64           `json:"blocked_at,omitempty"`
 }
 
 // SearchCriteria are the structured criteria of the latest search (vertical,

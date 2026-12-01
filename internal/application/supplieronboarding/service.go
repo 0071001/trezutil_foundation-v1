@@ -181,7 +181,9 @@ func (s *Service) user(ctx context.Context, userID string) (*domain.User, error)
 	return u, nil
 }
 
-func isStaff(u *domain.User) bool { return u.HasRole(domain.RoleAdmin) || u.HasRole(domain.RoleOperator) }
+func isStaff(u *domain.User) bool {
+	return u.HasRole(domain.RoleAdmin) || u.HasRole(domain.RoleOperator)
+}
 
 // role returns the caller's membership role in the business, or "".
 func (s *Service) role(ctx context.Context, orgID, userID string) domain.OrganizationRole {
