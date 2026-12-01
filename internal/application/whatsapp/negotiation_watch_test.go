@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/trezutil/trezutil/internal/application/conversation"
 	"github.com/trezutil/trezutil/internal/application/negotiation"
 	"github.com/trezutil/trezutil/internal/domain"
 	whatsappinfra "github.com/trezutil/trezutil/internal/infrastructure/whatsapp"
@@ -37,6 +38,14 @@ func (s negotiationNotices) MarkSeen(_ context.Context, id string, seen []string
 }
 func (s negotiationNotices) Delete(_ context.Context, id string) error {
 	delete(s.rows, id)
+	return nil
+}
+func (s negotiationNotices) DeleteForUser(_ context.Context, userID string) error {
+	for id, n := range s.rows {
+		if n.UserID == userID {
+			delete(s.rows, id)
+		}
+	}
 	return nil
 }
 func (s negotiationNotices) Pending(context.Context, time.Duration) ([]domain.NegotiationNotice, error) {
@@ -117,5 +126,20 @@ func TestTheBuyerIsToldOnceWhatSuppliersAnswer(t *testing.T) {
 	}
 	if len(notices.rows) != 0 {
 		t.Errorf("a finished negotiation is no longer followed: %v", notices.rows)
+	}
+}
+
+func TestStopEndsThePersonsNegotiationAlerts(t *testing.T) {
+	notices := negotiationNotices{rows: map[string]domain.NegotiationNotice{
+		"n1": {NegotiationID: "n1", UserID: "u1"}, "n2": {NegotiationID: "n2", UserID: "u2"}}}
+	b := NewBridge(BridgeConfig{}).WithNegotiations(negotiationSnapshots{}, notices)
+	response := domain.NewConversationResponse("C’est noté", "fr")
+	response.Metadata[conversation.StopAlertsKey] = "u1"
+	b.stopAlerts(context.Background(), response)
+	if _, kept := notices.rows["n1"]; kept || len(notices.rows) != 1 {
+		t.Errorf("rows: %v", notices.rows)
+	}
+	if _, left := response.Metadata[conversation.StopAlertsKey]; left {
+		t.Error("the request stays in the reply")
 	}
 }

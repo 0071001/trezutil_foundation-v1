@@ -158,3 +158,36 @@ func TestPaymentNotices_KeptUntilSentAndNotForEver(t *testing.T) {
 		t.Fatalf("after sending: %+v %v", pending, err)
 	}
 }
+
+func TestNegotiationNotices_FollowedMarkedAndStopped(t *testing.T) {
+	db := NewTestDB(t)
+	defer db.Close()
+	ctx := context.Background()
+	store := postgres.NewNegotiationNoticeStore(db.DB)
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, n := range []domain.NegotiationNotice{{NegotiationID: "n1", UserID: "u1", Phone: "+243810000001", Language: "fr"},
+		{NegotiationID: "n1", UserID: "u1", Phone: "+243810000001"}, {NegotiationID: "n2", UserID: "u1", Phone: "+243810000001"}, {NegotiationID: "n3", UserID: "u2", Phone: "+243810000002"}} {
+		must(store.Save(ctx, n))
+	}
+	must(store.MarkSeen(ctx, "n1", []string{"offer:o1", "declined:p2"}))
+	pending, err := store.Pending(ctx, time.Hour)
+	must(err)
+	if len(pending) != 3 || pending[0].Language != "fr" || len(pending[0].Seen) != 2 || pending[0].Seen[0] != "offer:o1" {
+		t.Fatalf("pending: %+v", pending)
+	}
+	must(store.DeleteForUser(ctx, "u1"))
+	pending, err = store.Pending(ctx, time.Hour)
+	must(err)
+	if len(pending) != 1 || pending[0].NegotiationID != "n3" {
+		t.Fatalf("after stop: %+v", pending)
+	}
+	must(store.Delete(ctx, "n3"))
+	if pending, err = store.Pending(ctx, time.Hour); err != nil || len(pending) != 0 {
+		t.Fatalf("after delete: %+v %v", pending, err)
+	}
+}

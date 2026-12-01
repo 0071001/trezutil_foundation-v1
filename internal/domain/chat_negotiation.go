@@ -60,6 +60,8 @@ type NegotiationNoticeStore interface {
 	MarkSeen(ctx context.Context, negotiationID string, seen []string) error
 	// Delete stops following a negotiation.
 	Delete(ctx context.Context, negotiationID string) error
+	// DeleteForUser stops following every negotiation of a person.
+	DeleteForUser(ctx context.Context, userID string) error
 	// Pending returns the negotiations followed for less than maxAge and removes older ones.
 	Pending(ctx context.Context, maxAge time.Duration) ([]NegotiationNotice, error)
 }

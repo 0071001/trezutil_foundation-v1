@@ -19,11 +19,13 @@ func TestServiceTopics(t *testing.T) {
 		topicHuman:        {"je veux parler à un conseiller", "puis-je parler à quelqu'un ?", "contacter le service client", "service client", "I want to talk to a human"},
 		topicData:         {"supprimer mes données", "effacez mon compte", "delete my account"},
 		topicNegotiate:    {"essaie de négocier à 30 dollars", "Aide-moi à négocier un meilleur prix", "on peut marchander ?", "can you negotiate?"},
+		topicStop:         {"stop", "STOP", "arrêtez", "désabonner", "unsubscribe"},
+		topicPrice:        {"combien ?", "combien ça coûte ?", "c'est combien", "quel est le prix ?", "prix", "how much is it?"},
 		topicThanks:       {"merci", "Merci beaucoup !", "ok merci", "thank you"},
 		topicGoodbye:      {"au revoir", "bonne journée !", "bye"},
 		topicNone: {"je cherche un téléphone", "achète-le", "je voudrais acheter quelque chose", "payer", "oui", "1",
 			"contacter un agent immobilier", "je veux parler à un fournisseur", "annuler ma réservation", "je veux réserver une chambre",
-			"merci, je cherche un hôtel", "je cherche un hôtel remboursable", "mes commandes", "Jardinage — 25 USD", "bonjour", "je cherche une maison à prix négociable", "un négociant en vin"},
+			"merci, je cherche un hôtel", "je cherche un hôtel remboursable", "mes commandes", "Jardinage — 25 USD", "bonjour", "je cherche une maison à prix négociable", "un négociant en vin", "je veux un hôtel remboursable", "billet non remboursable", "combien de nuits", "stop au gaspillage", "le prix est trop élevé"},
 	}
 	for want, texts := range cases {
 		for _, text := range texts {
@@ -112,6 +114,18 @@ func TestServiceRepliesStateWhatIsRecorded(t *testing.T) {
 	has(ask(french(), buyer, "supprimer mes données"), "Rien n’a été supprimé", "https://example.test/settings")
 	has(ask(french(), domain.NewCommerceActor("guest:c1", domain.ActorTypeGuest), "j'ai payé"), "Connectez-vous")
 	has(ask(french(), buyer, "merci"), "Avec plaisir")
+	p.listings = fakeListings{"l1": {ID: "l1", Title: "Téléphone", PriceAmount: 40, PriceCurrency: "USD", Status: domain.ListingStatusPublished}}
+	looking := french()
+	looking.CurrentListing = &domain.ListingRef{ID: "l1"}
+	has(ask(looking, buyer, "combien ça coûte ?"), "Téléphone — 40 USD", "achète-le")
+	if _, handled := p.serviceReply(whatsapp, conv, french(), &ProcessRequest{MessageText: "combien ?", Actor: buyer}); handled {
+		t.Error("with no offer in sight the price question is left to the normal flow")
+	}
+	stopped := ask(french(), buyer, "stop")
+	has(stopped, "plus d’alertes de négociation", "paiement que vous lancez")
+	if stopped.Metadata[StopAlertsKey] != buyer.ID {
+		t.Errorf("the channel is not asked to stop: %+v", stopped.Metadata)
+	}
 
 	// The short reference shown in a list names the record; the question "which one?" shows them.
 	if got := p.fullReference(whatsapp, "fr", buyer.ID, "reservation_id", "abcdef12"); got != "abcdef12-3456" {

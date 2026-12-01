@@ -124,8 +124,8 @@ func nothingToConfirm(cx *domain.ConversationContext, text string) *domain.Conve
 	var next string
 	switch cx.CurrentIntent.ActionType {
 	case domain.ActionCreateOrder:
-		next = tr(cx.Language, "An order is paid from your purchases on the Trezutil website. What else are you looking for?",
-			"Une commande se paie depuis vos achats sur le site Trezutil. Que cherchez-vous d’autre ?")
+		next = tr(cx.Language, "To pay an order, write “pay my order”. What else are you looking for?",
+			"Pour payer une commande, écrivez « payer ma commande ». Que cherchez-vous d’autre ?")
 	case domain.ActionCreateReservation, domain.ActionCancelReservation, domain.ActionCancelOrder:
 		next = tr(cx.Language, "What else are you looking for?", "Que cherchez-vous d’autre ?")
 	default:

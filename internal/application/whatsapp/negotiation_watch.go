@@ -54,6 +54,21 @@ func (b *Bridge) followNegotiation(ctx context.Context, watch conversation.Negot
 	}
 }
 
+// stopAlerts stops the alerts when a reply asks for it.
+func (b *Bridge) stopAlerts(ctx context.Context, response *domain.ConversationResponse) {
+	if response == nil {
+		return
+	}
+	userID, ok := response.Metadata[conversation.StopAlertsKey].(string)
+	delete(response.Metadata, conversation.StopAlertsKey)
+	if !ok || b.negotiationNotices == nil {
+		return
+	}
+	if err := b.negotiationNotices.DeleteForUser(ctx, userID); err != nil {
+		b.logger.Warn().Err(err).Str("user_id", userID).Msg("Negotiation alerts not stopped")
+	}
+}
+
 // negotiationNews is what the buyer has not been told yet, as lines, with the names to remember once told.
 func negotiationNews(snap *negotiation.Snapshot, lang string, seen []string) (lines []string, told []string) {
 	fr := strings.HasPrefix(strings.ToLower(lang), "fr")

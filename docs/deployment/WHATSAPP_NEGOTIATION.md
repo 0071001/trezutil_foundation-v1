@@ -27,6 +27,8 @@ renonce, ou que la demande expire (contrôle toutes les 30 secondes, table `what
   est refusé : il est tenté 5 fois, puis abandonné (journal « WhatsApp negotiation notice not delivered »).
   « mes négociations » donne toujours la situation. Prévenir au-delà de 24 h demande un modèle WhatsApp approuvé.
 - Un arrêt entre l'envoi et son enregistrement peut faire annoncer deux fois la même réponse.
+- « stop », écrit quand aucune question n'attend de réponse, arrête les alertes de négociation de cette personne. Le
+  résultat d'un paiement qu'elle lance reste annoncé.
 
 ## Ce qu'il faut pour que cela serve en production
 

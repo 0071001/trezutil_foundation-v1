@@ -33,18 +33,22 @@ const (
 	topicThanks
 	topicGoodbye
 	topicNegotiate
+	topicStop
+	topicPrice
 )
 
 var (
 	paymentClaimRe = regexp.MustCompile(`(?i)\bj'ai (?:d[ée]j[àa] |bien )?(?:pay[ée]|r[ée]gl[ée])|\bi(?:'ve| have)? (?:already )?paid\b|\b(?:mon )?paiement (?:a |est )?(?:[ée]chou[ée]|refus[ée]|bloqu[ée])|\bpaiement (?:ne passe pas|n'a pas (?:march[ée]|abouti|fonctionn[ée]))|\bpayment (?:failed|did not go through|didn't go through)\b|\b(?:argent|montant) (?:a [ée]t[ée] )?(?:d[ée]bit[ée]|retir[ée]|pr[ée]lev[ée])`)
 	payOrderRe     = regexp.MustCompile(`(?i)\b(?:payer|r[ée]gler|pay) (?:ma|la|cette|mes|my|the|this) (?:derni[èe]re |last )?(?:commandes?|orders?)\b|\bcombien (?:est-ce que )?(?:je )?dois(?:[- ]je)? payer\b|\bcombien je dois\b|\bhow much do i (?:owe|have to pay)\b`)
 	orderProblemRe = regexp.MustCompile(`(?i)\b(?:pas|jamais) (?:encore )?re[çc]u (?:ma|la|mon) (?:commande|livraison|colis)\b|\bprobl[èe]me (?:avec|sur|de) (?:ma|la|mon) (?:commande|livraison|colis|paiement|r[ée]servation)\b|\b(?:haven't|have not|never) received (?:my|the) (?:order|parcel|package)\b|\bproblem with (?:my|the) (?:order|delivery|payment|booking)\b`)
-	refundRe       = regexp.MustCompile(`(?i)\brembours\w*|\brefunds?\b`)
+	refundRe       = regexp.MustCompile(`(?i)\brembours(?:ements?\b|er\b|ez\b|e?z?-moi\b|[ée]e?s?(?:$|[\s.,!?])|e(?:$|[\s.,!?]))|\brefunds?\b`)
 	ownBookingRe   = regexp.MustCompile(`(?i)\b(?:ma|mes|my)\s+(?:derni[èe]res?\s+|last\s+)?(?:r[ée]servations?|reservations?|bookings?)\b`)
 	bareBookingRe  = regexp.MustCompile(`(?i)^\s*(?:mes|my)\s+(?:r[ée]servations|reservations|bookings)\s*[?.!]*\s*$`)
 	humanRe        = regexp.MustCompile(`(?i)\b(?:parler|discuter|[ée]crire|contacter|joindre|appeler|talk|speak)\b[^.?!]{0,20}?\b(?:conseill[èe]re?|humaine?|service client[èe]?\w*|support|assistance|quelqu'un|personne r[ée]elle|(?:a|an) (?:human|person|advisor|agent)|someone)(?:$|[\s.,!?])|^\s*(?:service client[èe]?\w*|support|conseill[èe]re?|un humain|human agent)\s*[?.!]*\s*$`)
 	dataRe         = regexp.MustCompile(`(?i)\b(?:supprim\w*|effac\w*|delete|erase)\b[^.?!]{0,25}?\b(?:mes donn[ée]es|mon compte|mes informations|my (?:data|account|information))`)
 	negotiateRe    = regexp.MustCompile(`(?i)\bn[ée]goci(?:e|es|er|ez|ons|ation)(?:$|[\s.,!?])|\bnegotiat(?:e|ion)\b|\bmarchander\b|\bhaggle\b`)
+	stopRe         = regexp.MustCompile(`(?i)^\s*(?:stop|arr[êe]te(?:z|r)?|d[ée]sabonn(?:ez-moi|er|ement)|unsubscribe)\s*[.!]*\s*$`)
+	priceRe        = regexp.MustCompile(`(?i)^\s*(?:c'est )?(?:combien(?: [çc]a co[ûu]te| co[ûu]te[- ]t[- ]il)?|(?:quel (?:est )?)?(?:le |son )?prix|how much(?: is it)?)\s*\??\s*$`)
 	thanksRe       = regexp.MustCompile(`(?i)^\s*(?:ok[\s,]+)?(?:merci(?:\s+(?:beaucoup|bien|infiniment))?|thanks?(?:\s+you)?(?:\s+very much)?|melesi)\s*[.!👍🙏]*\s*$`)
 	goodbyeRe      = regexp.MustCompile(`(?i)^\s*(?:au revoir|[àa] bient[ôo]t|bonne (?:journ[ée]e|soir[ée]e|nuit)|bye|goodbye|see you)\s*[.!👋]*\s*$`)
 )
@@ -69,6 +73,10 @@ func serviceTopicOf(text string) serviceTopic {
 		return topicReservations
 	case negotiateRe.MatchString(text) && !searchVerbRe.MatchString(text):
 		return topicNegotiate
+	case stopRe.MatchString(text):
+		return topicStop
+	case priceRe.MatchString(text):
+		return topicPrice
 	case thanksRe.MatchString(text):
 		return topicThanks
 	case goodbyeRe.MatchString(text):
@@ -225,11 +233,30 @@ func (p *ConversationProcessor) cancelSummary(ctx context.Context, lang, actorID
 	return ""
 }
 
+// StopAlertsKey is the response metadata asking the channel to send this person no more alerts; its value is their id.
+const StopAlertsKey = "stop_alerts"
+
 // serviceReply answers a message about payments, orders, bookings, refunds, data or reaching a person. handled is false
 // for any other message.
 func (p *ConversationProcessor) serviceReply(ctx context.Context, conv *domain.Conversation, cx *domain.ConversationContext, req *ProcessRequest) (*ProcessResult, bool) {
 	topic := serviceTopicOf(req.MessageText)
 	if topic == topicNone {
+		return nil, false
+	}
+	// A price asked is answered when one offer is in sight and can be read; "stop" concerns the chat that sends alerts.
+	var asked *domain.Listing
+	if topic == topicPrice {
+		id := currentListingID(cx)
+		if id == "" || p.listings == nil {
+			return nil, false
+		}
+		l, err := p.listings.FindByID(ctx, id)
+		if err != nil || l == nil || !l.IsPublished() || l.PriceAmount <= 0 {
+			return nil, false
+		}
+		asked = l
+	}
+	if topic == topicStop && (replyChannel(ctx, conv) != domain.ChannelWhatsApp || cx.HasMissingParameters()) {
 		return nil, false
 	}
 	// The subject changed: a question that was waiting is dropped. A payment under way is kept.
@@ -257,6 +284,16 @@ func (p *ConversationProcessor) serviceReply(ctx context.Context, conv *domain.C
 	}
 
 	switch topic {
+	case topicStop:
+		dropWaiting()
+		resp := domain.NewConversationResponse(tr(cx.Language, "Noted: no more negotiation alerts here. You can still write “my negotiations”. The result of a payment you start is still announced.",
+			"C’est noté : plus d’alertes de négociation ici. Vous pouvez toujours écrire « mes négociations ». Le résultat d’un paiement que vous lancez vous reste annoncé."), cx.Language)
+		resp.Metadata["source"] = "service_reply"
+		resp.Metadata[StopAlertsKey] = req.Actor.ID
+		return reply(resp)
+	case topicPrice:
+		return say(fmt.Sprintf("%s — %s", asked.Title, formatPrice(asked.PriceAmount, asked.PriceCurrency)),
+			tr(cx.Language, "Say “buy it” to order it.", "Dites « achète-le » pour commander."))
 	case topicThanks:
 		return say(tr(cx.Language, "You're welcome! Tell me whenever you need something else.", "Avec plaisir ! Écrivez-moi dès que vous avez besoin d’autre chose."))
 	case topicGoodbye:

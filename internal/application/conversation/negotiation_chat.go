@@ -349,7 +349,7 @@ func (p *ConversationProcessor) negotiationStep(ctx context.Context, conv *domai
 		cx.Haggle = nil
 		return p.negotiationReply(cx, tr(cx.Language, "No problem — nothing was sent or changed.", "Pas de souci — rien n’a été envoyé ni modifié."))
 	}
-	other := words > 7 || isNewRequest(text) || myNegotiationsRe.MatchString(text) || serviceTopicOf(text) != topicNone && serviceTopicOf(text) != topicNegotiate
+	other := words > 7 || isNewRequest(text) || (words > 2 && resultNumberRef.MatchString(text)) || myNegotiationsRe.MatchString(text) || serviceTopicOf(text) != topicNone && serviceTopicOf(text) != topicNegotiate
 
 	if confirming {
 		if isAffirmative(text) && words <= 4 {

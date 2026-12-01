@@ -214,6 +214,7 @@ func (b *Bridge) handle(
 		}
 		watch, watched := watchedPayment(response)
 		followed, following := watchedNegotiation(response)
+		b.stopAlerts(context.WithoutCancel(ctx), response)
 		if b.sender != nil && response != nil {
 			err := b.sender.SendOutbound(ctx, user.Phone, replyMessages(response, b.photos(ctx, response)))
 			if err != nil {

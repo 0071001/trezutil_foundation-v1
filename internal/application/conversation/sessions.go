@@ -58,7 +58,7 @@ const negotiateStarter = "negotiate"
 var (
 	greetingRe = regexp.MustCompile(`(?i)^\s*(?:bonjour|bonsoir|bjr|salut|slt|coucou|hello|hi|hey|mbote|jambo|menu|accueil|start)(?:\s+trezutil)?[\s!.,👋🙂]*$`)
 	typedCmds  = map[string]string{
-		"menu": cmdMenu, "accueil": cmdMenu,
+		"menu": cmdMenu, "accueil": cmdMenu, "aide": cmdMenu, "aidez-moi": cmdMenu, "help": cmdMenu,
 		"nouvelle conversation": cmdNew, "new conversation": cmdNew,
 		"mes conversations": cmdConversations, "historique": cmdConversations, "my conversations": cmdConversations,
 	}

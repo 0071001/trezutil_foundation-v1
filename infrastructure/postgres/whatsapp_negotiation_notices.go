@@ -46,6 +46,14 @@ func (s *NegotiationNoticeStore) Delete(ctx context.Context, negotiationID strin
 	return nil
 }
 
+// DeleteForUser stops following every negotiation of a person.
+func (s *NegotiationNoticeStore) DeleteForUser(ctx context.Context, userID string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM whatsapp_negotiation_notices WHERE user_id = $1`, userID); err != nil {
+		return fmt.Errorf("stop negotiation notices: %w", err)
+	}
+	return nil
+}
+
 // Pending returns the negotiations followed for less than maxAge and removes older ones.
 func (s *NegotiationNoticeStore) Pending(ctx context.Context, maxAge time.Duration) ([]domain.NegotiationNotice, error) {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM whatsapp_negotiation_notices WHERE created_at < NOW() - make_interval(secs => $1)`, maxAge.Seconds()); err != nil {
