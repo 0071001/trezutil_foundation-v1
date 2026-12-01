@@ -19,6 +19,11 @@ import { Confirmation } from '@/mobile/Confirmation'
 import { NegotiationsList, NegotiationView } from '@/negotiation/Negotiations'
 import { SupplierRequest, SupplierRequests } from '@/supplier/Requests'
 import { MyOffers } from '@/supplier/MyOffers'
+import { Dashboard } from '@/business/Dashboard'
+import { BusinessBookings, BusinessDeliveries, BusinessOrders } from '@/business/Sales'
+import { BusinessOffers, BusinessStock } from '@/business/Catalogue'
+import { BusinessAnalytics, BusinessCustomers, BusinessFinance } from '@/business/Money'
+import { BusinessSettings, BusinessTeam, BusinessUsage } from '@/business/Company'
 
 /*
  * Trezutil on the web: a conversation first. Every address of the client space is here; the earlier addresses
@@ -46,6 +51,18 @@ export function AppRoutes() {
         <Route path="supplier/requests" element={<SupplierRequests />} />
         <Route path="supplier/requests/:pid" element={<SupplierRequest />} />
         <Route path="supplier/offers" element={<MyOffers />} />
+        <Route path="business" element={<Dashboard />} />
+        <Route path="business/analytics" element={<BusinessAnalytics />} />
+        <Route path="business/orders" element={<BusinessOrders />} />
+        <Route path="business/bookings" element={<BusinessBookings />} />
+        <Route path="business/deliveries" element={<BusinessDeliveries />} />
+        <Route path="business/offers" element={<BusinessOffers />} />
+        <Route path="business/stock" element={<BusinessStock />} />
+        <Route path="business/customers" element={<BusinessCustomers />} />
+        <Route path="business/finance" element={<BusinessFinance />} />
+        <Route path="business/team" element={<BusinessTeam />} />
+        <Route path="business/settings" element={<BusinessSettings />} />
+        <Route path="business/usage" element={<BusinessUsage />} />
         <Route path="negotiations" element={<NegotiationsList />} />
         <Route path="negotiations/:id" element={<NegotiationView />} />
         <Route path="overview" element={<Overview />} />

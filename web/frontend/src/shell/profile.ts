@@ -7,14 +7,20 @@ import { createLocalStore } from '@/lib/localStore'
  * is kept on this device; the backend still derives identity from the access token only.
  */
 
-export interface Profile { kind: 'personal' | 'company'; organizationId: string }
+export interface Profile {
+  kind: 'personal' | 'company'
+  organizationId: string
+  /** True once the person (or opening a business screen) has chosen; until then a member of a business acts as it. */
+  chosen?: boolean
+}
 
 export const profileStore = createLocalStore<Profile>('profile', { kind: 'personal', organizationId: '' })
 
-export function useOrganizations(signedIn: boolean): { orgs: SellerOrganization[]; loaded: boolean; failed: boolean } {
+export function useOrganizations(signedIn: boolean): { orgs: SellerOrganization[]; loaded: boolean; failed: boolean; reload: () => void } {
   const [orgs, setOrgs] = useState<SellerOrganization[]>([])
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [nonce, setNonce] = useState(0)
   useEffect(() => {
     if (!signedIn) { setOrgs([]); setLoaded(true); return }
     let alive = true
@@ -24,6 +30,6 @@ export function useOrganizations(signedIn: boolean): { orgs: SellerOrganization[
       .catch(() => { if (alive) { setOrgs([]); setFailed(true) } })
       .finally(() => { if (alive) setLoaded(true) })
     return () => { alive = false }
-  }, [signedIn])
-  return { orgs, loaded, failed }
+  }, [signedIn, nonce])
+  return { orgs, loaded, failed, reload: () => setNonce((n) => n + 1) }
 }

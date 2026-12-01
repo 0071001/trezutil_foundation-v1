@@ -28,7 +28,7 @@ const STATUS: Record<string, [string, 'green' | 'amber' | 'neutral']> = {
   pending_review: [t('En revue'), 'amber'], rejected: [t('Refusée'), 'neutral'], archived: [t('Archivée'), 'neutral'],
 }
 
-function NewOffer({ org, storeId, sellerId, onDone }: { org: SellerOrganization; storeId: string; sellerId: string; onDone: () => void }) {
+export function NewOffer({ org, storeId, sellerId, onDone }: { org: SellerOrganization; storeId: string; sellerId: string; onDone: () => void }) {
   const categories = useAsync(() => searchApi.categories(), [])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')

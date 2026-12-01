@@ -116,6 +116,7 @@ function ProfileSection() {
 
 function CompanySection() {
   const { signedIn } = useSession()
+  const navigate = useNavigate()
   const { orgs, loaded, failed } = useOrganizations(signedIn)
   const profile = profileStore.use()
   if (!signedIn) return <><Title title={t('Profil entreprise')} /><NeedsAccount /></>
@@ -124,12 +125,12 @@ function CompanySection() {
       <Title title={t('Profil entreprise')}>{t('Choisis pour qui tu agis : toi-même, ou une organisation dont tu es membre.')}</Title>
       {!loaded ? <Loading /> : (
         <div className="memory-list">
-          <button type="button" className={`memory-item selectable ${profile.kind === 'personal' ? 'on' : ''}`} aria-pressed={profile.kind === 'personal'} onClick={() => profileStore.set({ kind: 'personal', organizationId: '' })}>
+          <button type="button" className={`memory-item selectable ${profile.kind === 'personal' ? 'on' : ''}`} aria-pressed={profile.kind === 'personal'} onClick={() => profileStore.set({ kind: 'personal', organizationId: '', chosen: true })}>
             <span><Icon name="user" /></span><div><b>{t('Profil personnel')}</b><p>{t('Tes achats et opérations à titre personnel.')}</p></div>{profile.kind === 'personal' && <Icon name="check" />}
           </button>
           {orgs.map((o) => (
             <button type="button" key={o.organization_id} className={`memory-item selectable ${profile.organizationId === o.organization_id ? 'on' : ''}`} aria-pressed={profile.organizationId === o.organization_id}
-              onClick={() => profileStore.set({ kind: 'company', organizationId: o.organization_id })}>
+              onClick={() => { profileStore.set({ kind: 'company', organizationId: o.organization_id, chosen: true }); navigate('/business') }}>
               <span><Icon name="building" /></span>
               <div><b>{o.display_name}</b><p>{o.role ? t('Rôle : {role}', { role: o.role }) : t('Membre')}{o.verification_status ? t(' · vérification : {verification_status}', { verification_status: o.verification_status }) : ''}</p></div>
               {profile.organizationId === o.organization_id && <Icon name="check" />}

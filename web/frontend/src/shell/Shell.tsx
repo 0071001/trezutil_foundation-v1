@@ -9,7 +9,8 @@ import { CartDrawer } from '@/commerce/CartDrawer'
 import { cart, useCart } from '@/commerce/cart'
 import { takeCartResume } from '@/auth/progress'
 import { noticePrefs, useNotices } from '@/notifications/notifications'
-import { profileStore } from '@/shell/profile'
+import { profileStore, useOrganizations } from '@/shell/profile'
+import { BUSINESS_ENTRIES, isBusinessEntry } from '@/business/nav'
 import { Sidebar } from '@/shell/Sidebar'
 import { useWorkspace, WorkspaceProvider } from '@/shell/workspace'
 import { Icon } from '@/ui/Icon'
@@ -29,6 +30,8 @@ const SIDE_KEY = 'trezutil_side_collapsed'
 
 function titleOf(pathname: string, conversationTitle: string | undefined): string {
   if (pathname.startsWith('/c/')) return conversationTitle ?? t('Conversation')
+  const business = pathname.startsWith('/business') && BUSINESS_ENTRIES.find((e) => isBusinessEntry(e.to, pathname))
+  if (business) return t(business.label)
   if (pathname.startsWith('/operations')) return t('Opérations')
   if (pathname.startsWith('/purchases')) return t('Achats et réservations')
   if (pathname.startsWith('/suppliers')) return t('Fournisseurs')
@@ -95,6 +98,13 @@ function Frame() {
 
   useEffect(() => { preloadTrezy('je-m-en-occupe', 'commande-reussie') }, [])
 
+  // Someone who belongs to a business and never chose acts as it: its menu is the one shown after signing in.
+  const profile = profileStore.use()
+  const { orgs } = useOrganizations(!!user)
+  useEffect(() => {
+    if (user && !profile.chosen && profile.kind === 'personal' && orgs.length > 0) profileStore.set({ kind: 'company', organizationId: orgs[0]!.organization_id, chosen: true })
+  }, [user, orgs, profile.chosen, profile.kind])
+
   // A thread written in another tab shows up here too.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => { if (e.key?.startsWith('trezutil_conversations:')) conversationStore.reload() }
@@ -130,7 +140,7 @@ function Frame() {
     || pathname === '/operations' || pathname === '/settings' || pathname === '/settings/credits' || pathname.startsWith('/confirmed/')
 
   // List pages whose heading would repeat the header's title.
-  const titled = ['/overview', '/purchases', '/bookings', '/negotiations', '/suppliers', '/supplier/requests', '/supplier/offers'].includes(pathname)
+  const titled = ['/overview', '/purchases', '/bookings', '/negotiations', '/suppliers', '/supplier/requests', '/supplier/offers'].includes(pathname) || BUSINESS_ENTRIES.some((e) => e.to === pathname)
 
   if (mobile) {
     return (

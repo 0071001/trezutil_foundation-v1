@@ -1,0 +1,35 @@
+/* The business space: figures, rows with their actions, simple charts. It builds on the page, list and form styles. */
+.biz-page .page-body { padding-bottom: 24px; }
+.biz-section { margin-bottom: 26px; }
+.biz-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.biz-section-head h2 { margin: 0; font: 600 var(--fs-16, 16px) var(--font-ui); }
+.biz-section .list { margin-bottom: 8px; }
+.biz-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.biz-stat { border: 1px solid var(--line); border-radius: 11px; background: var(--surface); padding: 14px; display: grid; gap: 4px; align-content: start; text-decoration: none; color: inherit; min-width: 0; }
+a.biz-stat:hover { border-color: var(--green); }
+.biz-stat span { font-size: var(--fs-12-5, 12.5px); color: var(--muted); font-weight: 600; }
+.biz-stat strong { font-size: var(--fs-22, 22px); overflow-wrap: anywhere; white-space: pre-line; }
+.biz-stat small { font-size: var(--fs-12, 12px); color: var(--muted); white-space: pre-line; }
+.biz-row { flex-wrap: wrap; }
+.biz-row .list-copy { flex: 1 1 220px; }
+.biz-row .list-copy b, .biz-row .list-copy small { white-space: normal; }
+.biz-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.biz-row select { min-height: 32px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); padding: 0 8px; }
+.biz-amount { font-size: var(--fs-13-5, 13.5px); white-space: pre-line; text-align: right; }
+.biz-form { border: 1px solid var(--line); border-radius: 11px; background: var(--surface); padding: 16px; margin-bottom: 14px; }
+.biz-search { width: 100%; min-height: 40px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 0 12px; margin-bottom: 14px; }
+.biz-tabs { flex-wrap: wrap; gap: 18px; }
+.biz-tabs i { font-style: normal; font-size: var(--fs-12, 12px); background: var(--soft2); border-radius: 10px; padding: 1px 6px; }
+.biz-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 18px; font-size: var(--fs-13, 13px); color: var(--muted); }
+.biz-pager div { display: flex; gap: 8px; }
+.biz-chart { margin: 0 0 22px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); padding: 14px; }
+.biz-chart figcaption { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-13, 13px); margin-bottom: 12px; }
+.biz-bars { height: 120px; display: flex; align-items: flex-end; gap: 2px; }
+.biz-bars i { flex: 1; min-width: 1px; min-height: 2px; background: var(--green); border-radius: 3px 3px 0 0; }
+.biz-axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: var(--fs-12, 12px); color: var(--muted); }
+.side-business .side-label { margin-top: 12px; }
+@media (max-width: 700px) {
+  .biz-stats { grid-template-columns: 1fr 1fr; }
+  .biz-actions { width: 100%; }
+  .biz-actions button { flex: 1 1 auto; min-height: 44px; }
+}

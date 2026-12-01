@@ -11,6 +11,7 @@ import { dayLabel, Logo } from '@/ui/kit'
 import { Icon } from '@/ui/Icon'
 import { commercialMenu, isActiveEntry } from '@/shell/menu'
 import { profileStore, useOrganizations } from '@/shell/profile'
+import { BUSINESS_MENU, isBusinessEntry, roleLabel } from '@/business/nav'
 import { ProfileMenu } from '@/shell/Sidebar'
 import { useWorkspace } from '@/shell/workspace'
 
@@ -69,6 +70,23 @@ export function Drawer({ close }: { close: () => void }) {
         <button type="button" className="mx-drawer-search" onClick={() => go('/search')}><MIcon name="search" size={19} /><span>{t('Rechercher')}</span></button>
         {cartCount > 0 && <button type="button" className="mx-drawer-search" onClick={() => { close(); openCart() }}><MIcon name="package" size={19} /><span>{t('Panier ({n})', { n: cartCount })}</span></button>}
         <div className="mx-history">
+          {org && (
+            <nav className="mx-commercial" aria-label={t('Espace entreprise')}>
+              {BUSINESS_MENU.map((g) => (
+                <div key={g.group}>
+                  <p className="mx-nav-label">{t(g.group)}</p>
+                  {g.items.map((item) => {
+                    const on = isBusinessEntry(item.to, pathname)
+                    return (
+                      <button type="button" key={item.to} className={`mx-nav-item${on ? ' active' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => go(item.to)}>
+                        <Icon name={item.icon} size={18} /><span>{t(item.label)}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              ))}
+            </nav>
+          )}
           <p className="mx-nav-label">{t('Conversations')}</p>
           {groups.length === 0 && <p className="mx-history-empty">{t('Tes conversations apparaîtront ici.')}</p>}
           {groups.map((g) => (
@@ -98,7 +116,7 @@ export function Drawer({ close }: { close: () => void }) {
             </button>
           )}
 
-          <nav className="mx-commercial" aria-label={t('Espace commercial')}>
+          {!org && <nav className="mx-commercial" aria-label={t('Espace commercial')}>
             <p className="mx-nav-label">{t('Espace commercial')}</p>
             {commercial.map((item) => item.soon ? (
               <span key={item.label} className="mx-nav-item soon" aria-disabled="true"><Icon name={item.icon} size={18} /><span>{item.label}</span><em>{t('Bientôt')}</em></span>
@@ -110,12 +128,12 @@ export function Drawer({ close }: { close: () => void }) {
                 {!!item.count && <i aria-label={t('{count} en cours', { count: item.count })}>{item.count}</i>}
               </button>
             ))}
-          </nav>
+          </nav>}
         </div>
         <div className="mx-drawer-bottom">
           <button type="button" className={`mx-nav-item${pathname.startsWith('/settings') ? ' active' : ''}`} onClick={() => go('/settings')}><Icon name="settings" size={18} /><span>{t('Paramètres')}</span></button>
           {user ? (
-            <ProfileMenu name={name} subtitle={org ? t('Entreprise · {role}', { role: org.role || t('membre') }) : balance} account={user.email || user.phone}
+            <ProfileMenu name={name} subtitle={org ? t('Entreprise · {role}', { role: roleLabel(org.role) }) : balance} account={user.email || user.phone}
               orgs={orgs} activeOrg={profile.kind !== 'personal' ? profile.organizationId : ''} collapsed={false} onNavigate={close} />
           ) : user === null ? (
             <button type="button" className="mx-nav-item" onClick={() => go(`/login?returnTo=${encodeURIComponent(pathname)}`)}><Icon name="user" size={18} /><span>{t('Se connecter')}</span></button>

@@ -6,6 +6,7 @@ import { isStaff } from '@/api/admin'
 import { setTheme, useTheme, type Theme } from '@/lib/theme'
 import { conversationStore, type Conversation } from '@/conversation/store'
 import { profileStore, useOrganizations } from '@/shell/profile'
+import { BUSINESS_MENU, isBusinessEntry, roleLabel } from '@/business/nav'
 import { Icon } from '@/ui/Icon'
 import { dayLabel, initials, Logo } from '@/ui/kit'
 import { LANGUAGES, switchLanguage, t, useLang } from '@/lib/i18n'
@@ -51,9 +52,12 @@ export function ProfileMenu({ name, subtitle, account, orgs, activeOrg, collapse
   }, [open])
   const go = (to: string) => { setOpen(false); onNavigate(); navigate(to) }
   const leave = (to: string) => { setOpen(false); onNavigate(); signOut(); navigate(to) }
+  const { pathname } = useLocation()
+  // Acting as a business opens its space; going back to oneself leaves it.
   const choose = (organizationId: string) => {
-    profileStore.set(organizationId ? { kind: 'company', organizationId } : { kind: 'personal', organizationId: '' })
+    profileStore.set(organizationId ? { kind: 'company', organizationId, chosen: true } : { kind: 'personal', organizationId: '', chosen: true })
     setOpen(false)
+    if (organizationId) { onNavigate(); navigate('/business') } else if (pathname.startsWith('/business') || pathname.startsWith('/supplier/')) { onNavigate(); navigate('/') }
   }
   return (
     <div className="profile-box" ref={box}>
@@ -107,6 +111,27 @@ export function ProfileMenu({ name, subtitle, account, orgs, activeOrg, collapse
         </div>
       )}
     </div>
+  )
+}
+
+/** The menu of the business the person acts as, in place of the personal one. */
+function BusinessNav({ collapsed, pathname, onNavigate }: { collapsed: boolean; pathname: string; onNavigate: () => void }) {
+  return (
+    <nav className="commercial-nav side-business" aria-label={t('Espace entreprise')}>
+      {BUSINESS_MENU.map((g) => (
+        <div key={g.group}>
+          {!collapsed && <p className="side-label">{t(g.group)}</p>}
+          {g.items.map((item) => {
+            const on = isBusinessEntry(item.to, pathname)
+            return (
+              <Link key={item.to} to={item.to} onClick={onNavigate} title={t(item.label)} aria-current={on ? 'page' : undefined} className={`side-action commercial-link ${on ? 'active' : ''}`}>
+                <Icon name={item.icon} /><span>{t(item.label)}</span>
+              </Link>
+            )
+          })}
+        </div>
+      ))}
+    </nav>
   )
 }
 
@@ -211,6 +236,7 @@ export function Sidebar({ collapsed, onCollapse, mobileOpen, onClose, conversati
       </div>
 
       <div className="history">
+        {org && <BusinessNav collapsed={collapsed} pathname={pathname} onNavigate={onClose} />}
         {!collapsed && <p className="side-label">{t('Conversations')}</p>}
         {!collapsed && visible.length === 0 && <p className="history-empty">{query ? t('Aucune conversation ne correspond.') : t('Tes conversations apparaîtront ici.')}</p>}
         {visible.slice(0, 50).map((c) => {
@@ -225,7 +251,7 @@ export function Sidebar({ collapsed, onCollapse, mobileOpen, onClose, conversati
           )
         })}
 
-        <nav className="commercial-nav" aria-label={t('Espace commercial')}>
+        {!org && <nav className="commercial-nav" aria-label={t('Espace commercial')}>
           {!collapsed && <p className="side-label">{t('Espace commercial')}</p>}
           {commercial.map((item) => item.soon ? (
             <span key={item.label} className="side-action commercial-link soon" aria-disabled="true" title={t('{label} — bientôt disponible', { label: item.label })}>
@@ -239,13 +265,13 @@ export function Sidebar({ collapsed, onCollapse, mobileOpen, onClose, conversati
           ) : (
             <button type="button" key={item.label} className="side-action commercial-link" onClick={item.action} title={item.label}><Icon name={item.icon} /><span>{item.label}</span></button>
           ))}
-        </nav>
+        </nav>}
       </div>
 
       <div className="side-bottom">
         <NavLink to="/settings" onClick={onClose} className={({ isActive }) => `side-action ${isActive ? 'active' : ''}`} title={t('Paramètres')}><Icon name="settings" /><span>{t('Paramètres')}</span></NavLink>
         {user === undefined ? null : user ? (
-          <ProfileMenu name={name} subtitle={org ? t('Entreprise · {role}', { role: org.role || t('membre') }) : t('Profil personnel')} account={user.email || user.phone}
+          <ProfileMenu name={name} subtitle={org ? t('Entreprise · {role}', { role: roleLabel(org.role) }) : t('Profil personnel')} account={user.email || user.phone}
             orgs={orgs} activeOrg={profile.kind !== 'personal' ? profile.organizationId : ''} collapsed={collapsed} onNavigate={onClose} />
         ) : (
           <Link to={`/login?returnTo=${encodeURIComponent(pathname)}`} onClick={onClose} className="side-action sign-in"><Icon name="user" /><span>{t('Se connecter')}</span><Icon name="arrow" size={15} /></Link>
