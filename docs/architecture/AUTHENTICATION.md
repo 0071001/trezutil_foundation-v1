@@ -113,6 +113,7 @@ webhook.
 | `GOOGLE_SIGN_IN_MAX_PER_IP_10MIN` | identity | default 30 |
 | `WHATSAPP_API_BASE_URL`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN` | identity | the number that sends codes (Meta Cloud API, bearer token; `KAPSO_*` is not used for codes) |
 | `WHATSAPP_OTP_TEMPLATE`, `WHATSAPP_OTP_TEMPLATE_LANG` | identity | authentication template name and its exact language code (default `en`) |
+| `OTP_WHATSAPP_PROVIDER` | identity | empty: codes leave through `WHATSAPP_*`; `kapso`: from the Kapso number (`KAPSO_API_KEY`, `KAPSO_PHONE_NUMBER_ID`), whose account must hold the template |
 | `WHATSAPP_APP_SECRET` | conversation | verifies the status webhooks of that Meta app |
 | `TRUSTED_PROXY_HOPS` | all | `1` behind the host's nginx, or every person shares one address in the limits |
 

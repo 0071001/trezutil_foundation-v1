@@ -109,6 +109,11 @@ services:
       WHATSAPP_OTP_TEMPLATE: ${WHATSAPP_OTP_TEMPLATE:-}
       # The language code of that template as approved by Meta (fr, en…); it must match exactly.
       WHATSAPP_OTP_TEMPLATE_LANG: ${WHATSAPP_OTP_TEMPLATE_LANG:-en}
+      # "kapso" sends sign-in codes from the number connected to Kapso (KAPSO_*), whose account holds the template.
+      OTP_WHATSAPP_PROVIDER: ${OTP_WHATSAPP_PROVIDER:-}
+      KAPSO_API_KEY: ${KAPSO_API_KEY:-}
+      KAPSO_PHONE_NUMBER_ID: ${KAPSO_PHONE_NUMBER_ID:-}
+      KAPSO_API_BASE_URL: ${KAPSO_API_BASE_URL:-https://api.kapso.ai/meta/whatsapp/v24.0}
       # The console's health and channel pages say which integrations are configured: only "true" or empty
       # reaches this service, never a key.
       STRIPE_CONFIGURED: ${STRIPE_SECRET_KEY:+true}

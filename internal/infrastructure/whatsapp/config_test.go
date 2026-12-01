@@ -47,3 +47,29 @@ func TestConversationSenderConfigs(t *testing.T) {
 		})
 	}
 }
+
+func TestOTPSenderConfig(t *testing.T) {
+	env := map[string]string{"WHATSAPP_PHONE_NUMBER_ID": "meta-number", "WHATSAPP_ACCESS_TOKEN": "meta-token",
+		"WHATSAPP_OTP_TEMPLATE": "code", "WHATSAPP_OTP_TEMPLATE_LANG": "fr", "KAPSO_API_KEY": "kapso-key", "KAPSO_PHONE_NUMBER_ID": "kapso-number"}
+	read := func() SenderConfig {
+		return OTPSenderConfig(func(key, def string) string {
+			if v := env[key]; v != "" {
+				return v
+			}
+			return def
+		})
+	}
+	meta := SenderConfig{BaseURL: metaBaseURL, PhoneNumberID: "meta-number", AccessToken: "meta-token", OTPTemplate: "code", OTPTemplateLang: "fr"}
+	if got := read(); got != meta {
+		t.Errorf("Kapso keys alone move nothing: %+v", got)
+	}
+	env["OTP_WHATSAPP_PROVIDER"] = "Kapso"
+	kapso := SenderConfig{BaseURL: KapsoBaseURL, PhoneNumberID: "kapso-number", APIKey: "kapso-key", OTPTemplate: "code", OTPTemplateLang: "fr"}
+	if got := read(); got != kapso {
+		t.Errorf("kapso: %+v", got)
+	}
+	delete(env, "KAPSO_API_KEY")
+	if got := read(); got.Configured() || got.AccessToken != "" {
+		t.Errorf("an incomplete Kapso setup must not send from Meta: %+v", got)
+	}
+}

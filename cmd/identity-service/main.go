@@ -233,7 +233,7 @@ func configuredIntegrations() api.ConfiguredFlags {
 		return true
 	}
 	return api.ConfiguredFlags{
-		"whatsapp_sender":       set("WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ACCESS_TOKEN"),
+		"whatsapp_sender":       whatsapp.OTPSenderConfig(common.Getenv).Configured(),
 		"whatsapp_otp_template": set("WHATSAPP_OTP_TEMPLATE"),
 		"stripe":                os.Getenv("STRIPE_CONFIGURED") == "true",
 		"ai_assistant":          os.Getenv("AI_CONFIGURED") == "true",
@@ -242,14 +242,8 @@ func configuredIntegrations() api.ConfiguredFlags {
 }
 
 func buildOTPSender() domain.OTPProvider {
-	cfg := whatsapp.SenderConfig{
-		BaseURL:         common.Getenv("WHATSAPP_API_BASE_URL", "https://graph.facebook.com/v20.0"),
-		PhoneNumberID:   common.Getenv("WHATSAPP_PHONE_NUMBER_ID", ""),
-		AccessToken:     common.Getenv("WHATSAPP_ACCESS_TOKEN", ""),
-		OTPTemplate:     common.Getenv("WHATSAPP_OTP_TEMPLATE", ""),
-		OTPTemplateLang: common.Getenv("WHATSAPP_OTP_TEMPLATE_LANG", "en"),
-		Timeout:         10 * time.Second,
-	}
+	cfg := whatsapp.OTPSenderConfig(common.Getenv)
+	cfg.Timeout = 10 * time.Second
 	if cfg.Configured() {
 		if cfg.OTPTemplate == "" && !database.IsDevelopment() {
 			log := common.Logger("identity-service")

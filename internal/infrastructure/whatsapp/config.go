@@ -1,5 +1,7 @@
 package whatsapp
 
+import "strings"
+
 const (
 	metaBaseURL = "https://graph.facebook.com/v20.0"
 	// KapsoBaseURL is Kapso's proxy of Meta's Cloud API.
@@ -35,4 +37,24 @@ func ConversationSenderConfigs(getenv func(key, def string) string) (replies, te
 		templates = meta
 	}
 	return replies, templates
+}
+
+// OTPSenderConfig returns how sign-in codes are sent. With OTP_WHATSAPP_PROVIDER=kapso they leave from the number
+// connected to Kapso (KAPSO_*), whose account must hold the approved authentication template; otherwise from the Meta
+// access (WHATSAPP_*). The choice is explicit: setting up conversations never moves the codes to another number, and an
+// incomplete Kapso setup does not fall back to Meta.
+func OTPSenderConfig(getenv func(key, def string) string) SenderConfig {
+	cfg := SenderConfig{
+		BaseURL:         getenv("WHATSAPP_API_BASE_URL", metaBaseURL),
+		PhoneNumberID:   getenv("WHATSAPP_PHONE_NUMBER_ID", ""),
+		AccessToken:     getenv("WHATSAPP_ACCESS_TOKEN", ""),
+		OTPTemplate:     getenv("WHATSAPP_OTP_TEMPLATE", ""),
+		OTPTemplateLang: getenv("WHATSAPP_OTP_TEMPLATE_LANG", "en"),
+	}
+	if strings.EqualFold(strings.TrimSpace(getenv("OTP_WHATSAPP_PROVIDER", "")), "kapso") {
+		cfg.BaseURL = getenv("KAPSO_API_BASE_URL", KapsoBaseURL)
+		cfg.PhoneNumberID = getenv("KAPSO_PHONE_NUMBER_ID", "")
+		cfg.APIKey, cfg.AccessToken = getenv("KAPSO_API_KEY", ""), ""
+	}
+	return cfg
 }
