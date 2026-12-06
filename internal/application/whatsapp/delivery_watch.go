@@ -52,3 +52,22 @@ func (b *Bridge) NotifyDeliveries(ctx context.Context) (int, error) {
 	}
 	return sent, nil
 }
+
+// PhotoFailedText is what a person is told when their photo could not be read.
+const PhotoFailedText = "Je n’ai pas pu lire votre photo. Pouvez-vous la renvoyer ?"
+
+// MediaFetcher downloads a picture sent on WhatsApp.
+type MediaFetcher interface {
+	FetchMedia(ctx context.Context, id, url string) ([]byte, error)
+}
+
+// PhotoKeeper keeps a seller's photo and returns its public address.
+type PhotoKeeper interface {
+	SavePhoto(ctx context.Context, userID string, data []byte) (string, error)
+}
+
+// WithPhotos lets sellers publish offers from a photo sent on WhatsApp.
+func (b *Bridge) WithPhotos(media MediaFetcher, photos PhotoKeeper) *Bridge {
+	b.mediaFetcher, b.photoKeeper = media, photos
+	return b
+}

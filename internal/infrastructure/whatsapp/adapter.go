@@ -171,6 +171,9 @@ func (a *Adapter) parseMessage(msg ProviderMessage, conversationExternalID strin
 		if msg.Image != nil {
 			mediaURL = msg.Image.URL
 			caption = msg.Image.Caption
+			if msg.Image.ID != "" {
+				content.Data["media_id"] = msg.Image.ID // Meta sends an id; the address is asked for with it
+			}
 		} else if msg.Video != nil {
 			mediaURL = msg.Video.URL
 			caption = msg.Video.Caption

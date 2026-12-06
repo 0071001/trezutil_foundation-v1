@@ -29,6 +29,7 @@ import (
 	"github.com/trezutil/trezutil/internal/application/missionorch"
 	"github.com/trezutil/trezutil/internal/application/missionplanning"
 	"github.com/trezutil/trezutil/internal/application/negotiation"
+	"github.com/trezutil/trezutil/internal/application/publishing"
 	"github.com/trezutil/trezutil/internal/application/reservations"
 	"github.com/trezutil/trezutil/internal/application/vertical"
 	whatsappapp "github.com/trezutil/trezutil/internal/application/whatsapp"
@@ -282,6 +283,12 @@ func main() {
 	// The same engine from WhatsApp, where the buyer is also told when suppliers answer.
 	processor.WithNegotiations(negotiations, listingRepo)
 	waBridge.WithNegotiations(negotiations, postgres.NewNegotiationNoticeStore(db))
+	// Offers published from WhatsApp: a photo and a few lines from a seller become a structured offer, after one yes.
+	publisher := publishing.NewService(listingUseCases, orgRepo, orgRepo, sellerRepo, storeRepo, categoryRepo, postgres.NewListingImageStore(db), publicWebURL())
+	processor.WithPublishing(publisher)
+	if media, ok := waSender.(whatsappapp.MediaFetcher); ok {
+		waBridge.WithPhotos(media, publisher)
+	}
 	// Parcels on WhatsApp: the buyer follows them, couriers take and carry them, both are told as they move. The same
 	// engine and the same secret as the commerce service; without the secret there are no deliveries to follow.
 	if secret := common.Getenv("HANDOVER_CODE_SECRET", ""); len(secret) >= 16 {

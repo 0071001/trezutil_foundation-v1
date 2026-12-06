@@ -45,6 +45,8 @@ type Bridge struct {
 	negotiations       NegotiationReader
 	negotiationNotices domain.NegotiationNoticeStore
 	deliveryNotices    DeliveryNotices
+	mediaFetcher       MediaFetcher
+	photoKeeper        PhotoKeeper
 	failedNotices      map[string]int
 	limit, warnings    *common.WindowLimiter
 	watchInterval      time.Duration
@@ -178,6 +180,25 @@ func (b *Bridge) handle(
 			}
 			if !claimed {
 				continue // redelivery of an already processed message
+			}
+		}
+
+		// A photo from a seller: kept by Trezutil, then handled as a line of the offer being prepared.
+		if msg.Type == domain.MessageTypeImage && b.photoKeeper != nil && b.mediaFetcher != nil && msg.Content != nil {
+			id, _ := msg.Content.Data["media_id"].(string)
+			var address string
+			if len(msg.Content.MediaURLs) > 0 {
+				address = msg.Content.MediaURLs[0]
+			}
+			caption := msg.Content.Text
+			if data, err := b.mediaFetcher.FetchMedia(ctx, id, address); err != nil {
+				b.logger.Warn().Err(err).Msg("WhatsApp photo not downloaded")
+				msg.Type, msg.Content.Text = domain.MessageTypeText, PhotoFailedText
+			} else if saved, err := b.photoKeeper.SavePhoto(ctx, user.ID, data); err != nil {
+				b.logger.Warn().Err(err).Msg("WhatsApp photo not kept")
+				msg.Type, msg.Content.Text = domain.MessageTypeText, PhotoFailedText
+			} else {
+				msg.Type, msg.Content.Text = domain.MessageTypeText, conversation.PhotoPrefix+saved+" "+caption
 			}
 		}
 

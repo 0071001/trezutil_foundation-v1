@@ -114,6 +114,7 @@ func main() {
 	for _, step := range []string{"process", "ready", "fulfil", "complete"} {
 		mux.HandleFunc("POST /api/v1/orders/{order_id}/"+step, pathToQuery("order_id", orders.OrderStepH(step)))
 	}
+	mux.HandleFunc("GET /api/v1/listing-images/{id}", api.ListingImageH(postgres.NewListingImageStore(db)))
 	if deliveryAPI != nil {
 		deliveryAPI.Register(mux)
 	}

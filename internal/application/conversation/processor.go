@@ -110,6 +110,7 @@ type ConversationProcessor struct {
 	supportContact     string
 	negotiator         Negotiator
 	deliveryDesk       DeliveryDesk
+	publishDesk        PublishDesk
 	listings           ListingReader
 }
 
@@ -332,6 +333,11 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 		} else {
 			return p.handlePendingConfirmation(ctx, conv, cx, req)
 		}
+	}
+
+	// A seller preparing an offer: photos and a few lines, then one yes.
+	if result, handled := p.publishChat(ctx, conv, cx, req); handled {
+		return result, nil
 	}
 
 	// A parcel being followed or carried: the buyer asking where it is, the courier moving it.
