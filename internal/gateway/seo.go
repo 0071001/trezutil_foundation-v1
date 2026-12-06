@@ -50,7 +50,7 @@ func cacheControl(urlPath string) string {
 	case urlPath == "/robots.txt" || urlPath == "/sitemap.xml" || strings.HasPrefix(urlPath, "/sitemap-"):
 		return "public, max-age=3600"
 	case strings.HasPrefix(urlPath, "/fonts/"), strings.HasPrefix(urlPath, "/brand/"), strings.HasPrefix(urlPath, "/images/"),
-		strings.HasPrefix(urlPath, "/hero/"), strings.HasPrefix(urlPath, "/partners/"), strings.HasPrefix(urlPath, "/trezy/"):
+		strings.HasPrefix(urlPath, "/hero/"), strings.HasPrefix(urlPath, "/og/"), strings.HasPrefix(urlPath, "/partners/"), strings.HasPrefix(urlPath, "/trezy/"):
 		return "public, max-age=604800"
 	}
 	return "no-cache"

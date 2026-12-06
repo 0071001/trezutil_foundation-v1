@@ -6,7 +6,7 @@
   "description": "Trezutil web app — the Figma 'Premium Homepage Design' implemented on the Trezutil gateway APIs.",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node seo/build.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest",

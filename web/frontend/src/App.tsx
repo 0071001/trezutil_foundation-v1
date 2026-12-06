@@ -1,5 +1,6 @@
-import { TrackPage } from '@/delivery/TrackPage'
+import { useRouteSeo } from '@/lib/seo'
 import { CourierPage } from '@/delivery/CourierPage'
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { I18nProvider } from '@/lib/i18n'
 import { SessionProvider } from '@/lib/session'
@@ -12,7 +13,6 @@ import { Legal } from '@/pages/Legal'
 import { SupplierOnboarding } from '@/pages/SupplierOnboarding'
 import { Shell } from '@/shell/Shell'
 import { VoiceMode } from '@/voice/VoiceMode'
-import { AdminApp } from '@/admin/AdminApp'
 import { MobileOnly, MissionsRoute, SettingsRoute } from '@/mobile/routes'
 import { Profile } from '@/mobile/Profile'
 import { Search } from '@/mobile/Search'
@@ -28,20 +28,28 @@ import { BusinessOffers, BusinessStock } from '@/business/Catalogue'
 import { BusinessAnalytics, BusinessCustomers, BusinessFinance } from '@/business/Money'
 import { BusinessSettings, BusinessTeam, BusinessUsage } from '@/business/Company'
 
+// Screens most visitors never open are loaded when they are: the administration (its own charts and tables) and the live
+// delivery map (its map library) stay out of the first download, which is what a phone on a mobile network waits for.
+const AdminApp = lazy(() => import('@/admin/AdminApp').then((m) => ({ default: m.AdminApp })))
+const TrackPage = lazy(() => import('@/delivery/TrackPage').then((m) => ({ default: m.TrackPage })))
+const Later = ({ children }: { children: React.ReactNode }) => <Suspense fallback={null}>{children}</Suspense>
+
+
 /*
  * Trezutil on the web: a conversation first. Every address of the client space is here; the earlier addresses
  * (storefront, seller console, administration) lead home.
  */
 
 export function AppRoutes() {
+  useRouteSeo()
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/suivi/:token" element={<TrackPage />} />
+      <Route path="/suivi/:token" element={<Later><TrackPage /></Later>} />
       <Route path="/voice" element={<VoiceMode />} />
       <Route path="/legal" element={<Legal />} />
       <Route path="/legal/:doc" element={<Legal />} />
-      <Route path="/admin/*" element={<AdminApp />} />
+      <Route path="/admin/*" element={<Later><AdminApp /></Later>} />
       <Route element={<Shell />}>
         <Route index element={<Welcome />} />
         <Route path="c/:id" element={<Thread />} />

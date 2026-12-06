@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => ({
     environment: 'happy-dom',
     globals: true,
     setupFiles: ['./src/test/lang.ts', './src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'seo/**/*.test.mjs'],
     // Several journeys chain dozens of awaited user actions; on a busy machine the 5 s default made two of them flaky.
     testTimeout: 20_000,
   },
