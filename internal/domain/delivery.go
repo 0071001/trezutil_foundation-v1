@@ -322,8 +322,31 @@ type DeliveryRepository interface {
 	Claim(ctx context.Context, id, courierID string, payoutMinor int64, maxOpen int, now time.Time) (bool, error)
 	// NoteHandoverAttempt counts a wrong code and returns the attempts so far.
 	NoteHandoverAttempt(ctx context.Context, id string) (int, error)
+	// SavePosition replaces the last position of one side; Positions returns both; ClearPositions forgets them.
+	SavePosition(ctx context.Context, p DeliveryPosition) error
+	Positions(ctx context.Context, deliveryID string) ([]DeliveryPosition, error)
+	ClearPositions(ctx context.Context, deliveryID string) error
 	AddEvent(ctx context.Context, e *DeliveryEvent) error
 	Events(ctx context.Context, deliveryID string) ([]*DeliveryEvent, error)
+}
+
+// Parties of a live delivery, for positions.
+const (
+	PartyCourier = "courier" // whoever carries the goods: a courier, or the seller's own carrier
+	PartyBuyer   = "buyer"
+)
+
+// PositionStaleAfter is how old a position may be before it is shown as out of date.
+const PositionStaleAfter = 2 * time.Minute
+
+// DeliveryPosition is the last known place of one side of a delivery.
+type DeliveryPosition struct {
+	DeliveryID string
+	Party      string
+	Latitude   float64
+	Longitude  float64
+	AccuracyM  int
+	At         time.Time
 }
 
 // DeliveryChange carries what a step changes besides the status.

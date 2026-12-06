@@ -405,6 +405,40 @@ func (s *DeliveryStore) NoteHandoverAttempt(ctx context.Context, id string) (int
 	return n, err
 }
 
+func (s *DeliveryStore) SavePosition(ctx context.Context, p domain.DeliveryPosition) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO delivery_positions (delivery_id, party, latitude, longitude, accuracy_m, recorded_at) VALUES ($1,$2,$3,$4,$5,$6)
+		ON CONFLICT (delivery_id, party) DO UPDATE SET latitude=$3, longitude=$4, accuracy_m=$5, recorded_at=$6`,
+		p.DeliveryID, p.Party, p.Latitude, p.Longitude, p.AccuracyM, p.At)
+	if err != nil {
+		return fmt.Errorf("save delivery position: %w", err)
+	}
+	return nil
+}
+
+func (s *DeliveryStore) Positions(ctx context.Context, deliveryID string) ([]domain.DeliveryPosition, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT delivery_id, party, latitude, longitude, accuracy_m, recorded_at FROM delivery_positions WHERE delivery_id=$1`, deliveryID)
+	if err != nil {
+		return nil, fmt.Errorf("list delivery positions: %w", err)
+	}
+	defer rows.Close()
+	var out []domain.DeliveryPosition
+	for rows.Next() {
+		var p domain.DeliveryPosition
+		if err := rows.Scan(&p.DeliveryID, &p.Party, &p.Latitude, &p.Longitude, &p.AccuracyM, &p.At); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (s *DeliveryStore) ClearPositions(ctx context.Context, deliveryID string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM delivery_positions WHERE delivery_id=$1`, deliveryID); err != nil {
+		return fmt.Errorf("clear delivery positions: %w", err)
+	}
+	return nil
+}
+
 func (s *DeliveryStore) AddEvent(ctx context.Context, e *domain.DeliveryEvent) error {
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO delivery_events (id, delivery_id, kind, actor_id, note, created_at) VALUES ($1,$2,$3,$4,$5,$6)`,
 		e.ID, e.DeliveryID, e.Kind, e.ActorID, e.Note, e.CreatedAt); err != nil {

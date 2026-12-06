@@ -19,6 +19,7 @@ type fakeRepo struct {
 	couriers   map[string]*domain.Courier
 	deliveries map[string]*domain.Delivery
 	events     []*domain.DeliveryEvent
+	positions  map[string]domain.DeliveryPosition
 }
 
 func newFakeRepo() *fakeRepo {
@@ -233,6 +234,37 @@ func (f *fakeRepo) NoteHandoverAttempt(_ context.Context, id string) (int, error
 	defer f.mu.Unlock()
 	f.deliveries[id].HandoverAttempts++
 	return f.deliveries[id].HandoverAttempts, nil
+}
+func (f *fakeRepo) SavePosition(_ context.Context, p domain.DeliveryPosition) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.positions == nil {
+		f.positions = map[string]domain.DeliveryPosition{}
+	}
+	f.positions[p.DeliveryID+"/"+p.Party] = p
+	return nil
+}
+func (f *fakeRepo) Positions(_ context.Context, id string) ([]domain.DeliveryPosition, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []domain.DeliveryPosition
+	for k, p := range f.positions {
+		if p.DeliveryID == id {
+			_ = k
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+func (f *fakeRepo) ClearPositions(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for k, p := range f.positions {
+		if p.DeliveryID == id {
+			delete(f.positions, k)
+		}
+	}
+	return nil
 }
 func (f *fakeRepo) AddEvent(_ context.Context, e *domain.DeliveryEvent) error {
 	f.mu.Lock()
@@ -643,4 +675,76 @@ func TestADeliveryCompanyRegistersItsCouriers(t *testing.T) {
 	}
 	_, err = r.svc.ProviderCouriers(ctx, "outsider", org)
 	is(t, err, domain.ErrInsufficientPermissions)
+}
+
+func TestBuyerAndCourierSeeEachOtherOnlyWhileItIsOnItsWay(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	d := r.place()
+	r.readyToShip(d)
+	r.approvedCourier("courier-1")
+	r.approvedCourier("courier-2")
+	if _, err := r.svc.AskCourier(ctx, "seller", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.svc.Claim(ctx, "courier-1", d.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Assigned: both may share and see.
+	if err := r.svc.ReportPosition(ctx, "courier-1", d.ID, -4.3276, 15.3136, 12); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.ReportPosition(ctx, "buyer", d.ID, -4.3300, 15.3200, 30); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.ReportPosition(ctx, "courier-2", d.ID, -4.3, 15.3, 5); !errors.Is(err, domain.ErrDeliveryNotFound) {
+		t.Errorf("a courier who does not hold it must not report: %v", err)
+	}
+	if err := r.svc.ReportPosition(ctx, "seller", d.ID, -4.3, 15.3, 5); !errors.Is(err, domain.ErrDeliveryNotFound) {
+		t.Errorf("the seller is not the carrier of a courier delivery: %v", err)
+	}
+	if err := r.svc.ReportPosition(ctx, "buyer", d.ID, 123, 15.3, 5); !errors.Is(err, domain.ErrInvalidDelivery) {
+		t.Errorf("an impossible position: %v", err)
+	}
+
+	forBuyer, err := r.svc.LiveFor(ctx, "buyer", d.ID)
+	if err != nil || forBuyer.Other == nil || forBuyer.Other.Latitude != -4.3276 || forBuyer.Mine == nil || forBuyer.You != domain.PartyBuyer {
+		t.Fatalf("buyer's map: %+v %v", forBuyer, err)
+	}
+	if forBuyer.Address != "" {
+		t.Error("the buyer does not need the courier-side address")
+	}
+	forCourier, _ := r.svc.LiveFor(ctx, "courier-1", d.ID)
+	if forCourier.Other == nil || forCourier.Other.Latitude != -4.3300 || forCourier.Address == "" {
+		t.Fatalf("courier's map: %+v", forCourier)
+	}
+	if _, err := r.svc.LiveFor(ctx, "courier-2", d.ID); !errors.Is(err, domain.ErrDeliveryNotFound) {
+		t.Errorf("a stranger sees nothing: %v", err)
+	}
+
+	// A position that stops coming turns stale.
+	r.svc.now = func() time.Time { return time.Now().Add(5 * time.Minute) }
+	if stale, _ := r.svc.LiveFor(ctx, "buyer", d.ID); !stale.Stale {
+		t.Error("an old position must be flagged")
+	}
+	r.svc.now = time.Now
+
+	// Delivered: the positions are forgotten and nobody can share or read any more.
+	if _, err := r.svc.PickUp(ctx, "courier-1", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	det, _ := r.svc.ForBuyer(ctx, "buyer", r.order.ID)
+	if _, err := r.svc.Confirm(ctx, "courier-1", d.ID, det.Code); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := r.repo.Positions(ctx, d.ID); len(left) != 0 {
+		t.Errorf("positions kept after delivery: %v", left)
+	}
+	if err := r.svc.ReportPosition(ctx, "buyer", d.ID, -4.3, 15.3, 5); !errors.Is(err, domain.ErrInvalidDeliveryStep) {
+		t.Errorf("sharing after delivery: %v", err)
+	}
+	if after, _ := r.svc.LiveFor(ctx, "buyer", d.ID); after.Other != nil {
+		t.Error("nothing to show after delivery")
+	}
 }

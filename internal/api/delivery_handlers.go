@@ -658,7 +658,63 @@ func (h *DeliveryHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/delivery/provider/couriers", h.ProviderCouriersH)
 	mux.HandleFunc("GET /api/v1/delivery/admin/couriers", h.AdminCouriersH)
 	mux.HandleFunc("POST /api/v1/delivery/admin/couriers/{id}/approve", h.AdminApproveH)
+	mux.HandleFunc("POST /api/v1/delivery/{id}/position", h.PositionH)
+	mux.HandleFunc("GET /api/v1/delivery/live/{id}", h.LiveH)
 	mux.HandleFunc("POST /api/v1/delivery/{id}/courier/{step}", h.CourierStepH)
 	mux.HandleFunc("POST /api/v1/delivery/{id}/{step}", h.SellerStepH)
 	mux.HandleFunc("GET /api/v1/delivery/{id}", h.SellerGetH)
+}
+
+type positionJSON struct {
+	Lat       float64 `json:"lat"`
+	Lng       float64 `json:"lng"`
+	AccuracyM int     `json:"accuracy_m"`
+	At        int64   `json:"at"`
+}
+
+func positionOut(p *domain.DeliveryPosition) *positionJSON {
+	if p == nil {
+		return nil
+	}
+	return &positionJSON{Lat: p.Latitude, Lng: p.Longitude, AccuracyM: p.AccuracyM, At: p.At.Unix()}
+}
+
+// PositionH handles POST /delivery/{id}/position {lat, lng, accuracy_m}: the buyer or the carrier says where they are.
+func (h *DeliveryHandler) PositionH(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userOrReject(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Lat       float64 `json:"lat"`
+		Lng       float64 `json:"lng"`
+		AccuracyM int     `json:"accuracy_m"`
+	}
+	if err := readJSONBody(r, &in); err != nil {
+		writeJSON(w, ErrorResponse{Error: Error{Code: "INVALID_REQUEST", Message: "Invalid request format"}}, http.StatusBadRequest)
+		return
+	}
+	if err := h.svc.ReportPosition(r.Context(), userID, r.PathValue("id"), in.Lat, in.Lng, in.AccuracyM); err != nil {
+		deliveryFailure(w, err)
+		return
+	}
+	writeJSON(w, map[string]string{"status": "recorded"}, http.StatusOK)
+}
+
+// LiveH handles GET /delivery/live/{id}: the other side's last position, for the map. Poll it every few seconds.
+func (h *DeliveryHandler) LiveH(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userOrReject(w, r)
+	if !ok {
+		return
+	}
+	live, err := h.svc.LiveFor(r.Context(), userID, r.PathValue("id"))
+	if err != nil {
+		deliveryFailure(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, map[string]any{
+		"status": string(live.Status), "label": live.Status.Label(), "you": live.You, "other": positionOut(live.Other),
+		"mine": positionOut(live.Mine), "stale": live.Stale, "address": live.Address,
+	}, http.StatusOK)
 }

@@ -208,6 +208,31 @@ func TestDelivery_StoreRules(t *testing.T) {
 		}
 	}
 
+	// Positions: one row per side, replaced on every report, forgotten on request.
+	for _, lat := range []float64{-4.30, -4.31} {
+		if err := store.SavePosition(ctx, domain.DeliveryPosition{DeliveryID: d.ID, Party: domain.PartyCourier, Latitude: lat, Longitude: 15.3, AccuracyM: 10, At: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.SavePosition(ctx, domain.DeliveryPosition{DeliveryID: d.ID, Party: domain.PartyBuyer, Latitude: -4.4, Longitude: 15.4, At: now}); err != nil {
+		t.Fatal(err)
+	}
+	if ps, _ := store.Positions(ctx, d.ID); len(ps) != 2 {
+		t.Fatalf("positions: %v", ps)
+	} else {
+		for _, p := range ps {
+			if p.Party == domain.PartyCourier && p.Latitude != -4.31 {
+				t.Fatalf("the last position must win: %v", p)
+			}
+		}
+	}
+	if err := store.ClearPositions(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if ps, _ := store.Positions(ctx, d.ID); len(ps) != 0 {
+		t.Fatalf("positions kept: %v", ps)
+	}
+
 	// Timeline.
 	for _, kind := range []string{"PLACED", "PREPARING"} {
 		if err := store.AddEvent(ctx, &domain.DeliveryEvent{ID: domain.NewID(), DeliveryID: d.ID, Kind: kind, ActorID: "u", CreatedAt: now}); err != nil {

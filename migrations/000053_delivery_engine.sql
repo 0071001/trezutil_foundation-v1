@@ -77,7 +77,20 @@ CREATE TABLE IF NOT EXISTS delivery_events (
 );
 CREATE INDEX IF NOT EXISTS delivery_events_delivery_idx ON delivery_events (delivery_id, created_at);
 
+-- The last known position of each side of an active delivery (the courier, the buyer). One row per side, replaced on
+-- every report, and removed when the delivery ends: nothing here is a history of where anyone went.
+CREATE TABLE IF NOT EXISTS delivery_positions (
+    delivery_id VARCHAR(64) NOT NULL REFERENCES deliveries (id) ON DELETE CASCADE,
+    party       VARCHAR(10) NOT NULL,
+    latitude    DOUBLE PRECISION NOT NULL,
+    longitude   DOUBLE PRECISION NOT NULL,
+    accuracy_m  INTEGER NOT NULL DEFAULT 0,
+    recorded_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    PRIMARY KEY (delivery_id, party)
+);
+
 -- +goose Down
+DROP TABLE IF EXISTS delivery_positions;
 DROP TABLE IF EXISTS delivery_events;
 DROP TABLE IF EXISTS deliveries;
 DROP TABLE IF EXISTS couriers;

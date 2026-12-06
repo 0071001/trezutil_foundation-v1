@@ -588,6 +588,97 @@ func (s *Service) MyDeliveries(ctx context.Context, userID string, activeOnly bo
 	return s.repo.ListForCourier(ctx, c.ID, activeOnly, 100)
 }
 
+// ---------------------------------------------------------------- live positions
+
+// Live is what one person sees of the other side of a delivery on the map.
+type Live struct {
+	DeliveryID string
+	Status     domain.DeliveryStatus
+	// Other is the other side's last position (nil until it shared one); Mine is the caller's own.
+	Other *domain.DeliveryPosition
+	Mine  *domain.DeliveryPosition
+	// You is the caller's side: PartyBuyer or PartyCourier.
+	You     string
+	Address string // where the goods go, for the carrier
+	Stale   bool   // the other side's position is old
+}
+
+// partyOf says on which side of an active delivery a person stands, or ErrDeliveryNotFound.
+func (s *Service) partyOf(ctx context.Context, userID string, d *domain.Delivery) (string, error) {
+	if d.BuyerID == userID {
+		return domain.PartyBuyer, nil
+	}
+	if d.CourierID != nil {
+		if c, err := s.repo.FindCourierByUser(ctx, userID); err == nil && c.ID == *d.CourierID {
+			return domain.PartyCourier, nil
+		}
+	}
+	if d.Carrier == domain.CarrierSeller && s.members.CanManage(ctx, d.OrganizationID, userID) {
+		return domain.PartyCourier, nil
+	}
+	return "", domain.ErrDeliveryNotFound
+}
+
+func (s *Service) liveStatus(d *domain.Delivery) bool {
+	return d.Status == domain.ParcelAssigned || d.Status == domain.ParcelInTransit
+}
+
+// ReportPosition records where someone is, while the delivery is on its way. Only the buyer and the carrier can.
+func (s *Service) ReportPosition(ctx context.Context, userID, deliveryID string, lat, lng float64, accuracyM int) error {
+	d, err := s.repo.FindDelivery(ctx, deliveryID)
+	if err != nil {
+		return err
+	}
+	party, err := s.partyOf(ctx, userID, d)
+	if err != nil {
+		return err
+	}
+	if !s.liveStatus(d) {
+		return domain.ErrInvalidDeliveryStep
+	}
+	if err := (domain.GeoPoint{Latitude: lat, Longitude: lng}).Validate(); err != nil {
+		return fmt.Errorf("%w: %v", domain.ErrInvalidDelivery, err)
+	}
+	if accuracyM < 0 || accuracyM > 100000 {
+		accuracyM = 0
+	}
+	return s.repo.SavePosition(ctx, domain.DeliveryPosition{DeliveryID: d.ID, Party: party, Latitude: lat, Longitude: lng, AccuracyM: accuracyM, At: s.now()})
+}
+
+// LiveFor returns the other side's position to the buyer and to the carrier of an active delivery. Anyone else, and
+// anyone once the delivery is over, gets nothing.
+func (s *Service) LiveFor(ctx context.Context, userID, deliveryID string) (*Live, error) {
+	d, err := s.repo.FindDelivery(ctx, deliveryID)
+	if err != nil {
+		return nil, err
+	}
+	party, err := s.partyOf(ctx, userID, d)
+	if err != nil {
+		return nil, err
+	}
+	live := &Live{DeliveryID: d.ID, Status: d.Status, You: party}
+	if party == domain.PartyCourier {
+		live.Address = d.Address
+	}
+	if !s.liveStatus(d) {
+		return live, nil
+	}
+	all, err := s.repo.Positions(ctx, d.ID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range all {
+		p := all[i]
+		if p.Party == party {
+			live.Mine = &p
+		} else {
+			live.Other = &p
+			live.Stale = s.now().Sub(p.At) > domain.PositionStaleAfter
+		}
+	}
+	return live, nil
+}
+
 // ---------------------------------------------------------------- shared steps
 
 func (s *Service) handover(ctx context.Context, d *domain.Delivery, actorID, code string) (*domain.Delivery, error) {
@@ -636,6 +727,9 @@ func (s *Service) step(ctx context.Context, d *domain.Delivery, to domain.Delive
 	}
 	if !ok {
 		return nil, domain.ErrInvalidDeliveryStep
+	}
+	if to == domain.ParcelDelivered || to == domain.ParcelFailed || to == domain.ParcelCancelled || to == domain.ParcelReady || to == domain.ParcelSeekingCourier {
+		_ = s.repo.ClearPositions(ctx, d.ID) // nobody keeps a trace of where they went
 	}
 	s.event(ctx, d, string(to), actorID, note)
 	return s.repo.FindDelivery(ctx, d.ID)
