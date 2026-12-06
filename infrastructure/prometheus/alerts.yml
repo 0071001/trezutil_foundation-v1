@@ -65,3 +65,46 @@ groups:
         annotations:
           summary: "Prometheus cannot scrape {{ $labels.instance }}"
           runbook: "Check the container is running (docker compose ps), its /healthz, and METRICS_TOKEN for the gateway job."
+
+  # Defensive events (docs/security/INCIDENT_RESPONSE_PLAN.md). Counters come from trezutil_security_events_total.
+  - name: trezutil-security
+    rules:
+      - alert: TrezutilStaffLoginFailures
+        # Ten wrong staff passwords in 15 minutes: someone is guessing an administrator's password (accounts also lock after 5).
+        expr: sum(increase(trezutil_security_events_total{event="staff_login_failed"}[15m])) >= 10
+        labels: {severity: page}
+        annotations:
+          summary: "Repeated failed administrator sign-ins"
+          runbook: "INCIDENT_RESPONSE_PLAN.md, 'Administrator account compromise'. Read the identity-service logs for the sources; check the audit log for any success right after."
+
+      - alert: TrezutilWebhookSignatureFailures
+        # A signed webhook that does not verify: a wrong secret after a rotation, or a forgery attempt.
+        expr: sum by (event) (increase(trezutil_security_events_total{event=~"whatsapp_signature_invalid|payment_webhook_signature_invalid"}[15m])) >= 5
+        labels: {severity: page}
+        annotations:
+          summary: "Webhook signatures are failing ({{ $labels.event }})"
+          runbook: "Compare the configured secret with the provider's dashboard. If it did not change, treat as a forgery attempt: keep the logs, do not loosen verification."
+
+      - alert: TrezutilRefreshTokenReuse
+        # A spent refresh token came back after the race grace: a copied token, or a client bug. The sign-in was revoked.
+        expr: sum(increase(trezutil_security_events_total{event="refresh_reuse"}[15m])) >= 1
+        labels: {severity: ticket}
+        annotations:
+          summary: "A stolen session may have been used (refresh token reuse)"
+          runbook: "INCIDENT_RESPONSE_PLAN.md, 'User account theft'. The affected sign-in is already revoked; find the user in the logs (event=security.refresh_token_reuse) and tell them."
+
+      - alert: TrezutilEdgeRateLimitSurge
+        # Many requests refused by the edge limits in ten minutes: a script, or a limit set too low for real traffic.
+        expr: sum(increase(trezutil_security_events_total{event="edge_rate_limited"}[10m])) >= 300
+        labels: {severity: ticket}
+        annotations:
+          summary: "Automated traffic is hitting the edge rate limits"
+          runbook: "Read the 'edge rate limit reached' warnings: one address (block it at Cloudflare/nginx) or many (raise RATE_LIMIT_<CLASS> if real users are caught)."
+
+      - alert: TrezutilBotSignals
+        # Honeypot hits or failed challenges: scripts probing the sign-in form.
+        expr: sum(increase(trezutil_security_events_total{event=~"honeypot|challenge_failed"}[15m])) >= 20
+        labels: {severity: ticket}
+        annotations:
+          summary: "Bots are probing the sign-in form"
+          runbook: "Check that the Turnstile keys are set (BOT_PROTECTION_STRATEGY.md); lower TURNSTILE_FREE_PER_10MIN if the burst continues."

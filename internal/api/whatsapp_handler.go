@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/trezutil/trezutil/internal/domain"
+	"github.com/trezutil/trezutil/packages/observability"
 	whatsappinfra "github.com/trezutil/trezutil/internal/infrastructure/whatsapp"
 )
 
@@ -100,6 +101,7 @@ func (h *WhatsappHandler) WebhookH(w http.ResponseWriter, r *http.Request) {
 	signature := whatsappinfra.SignatureFromHeader(r.Header)
 	if h.service != nil {
 		if err := h.service.VerifyWebhook(body, signature); err != nil {
+			observability.SecurityEvents.Inc("whatsapp_signature_invalid")
 			writeJSON(w, ErrorResponse{Error: Error{
 				Code:    "WEBHOOK_VERIFICATION_FAILED",
 				Message: "Invalid webhook signature",
@@ -110,6 +112,7 @@ func (h *WhatsappHandler) WebhookH(w http.ResponseWriter, r *http.Request) {
 		verificationRequest := r.Clone(r.Context())
 		verificationRequest.Body = io.NopCloser(bytes.NewReader(body))
 		if err := h.adapter.VerifyWebhook(verificationRequest); err != nil {
+			observability.SecurityEvents.Inc("whatsapp_signature_invalid")
 			writeJSON(w, ErrorResponse{Error: Error{
 				Code:    "WEBHOOK_VERIFICATION_FAILED",
 				Message: "Invalid webhook signature",

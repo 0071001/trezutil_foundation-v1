@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/rs/zerolog"
+	"github.com/trezutil/trezutil/packages/observability"
 )
 
 func limitedGateway(limits map[string]int) *Gateway {
@@ -128,5 +129,15 @@ func TestEdgeLimitBehindOneProxyKeysOnTheAddressItAppended(t *testing.T) {
 	}
 	if code := call("203.0.113.8", "1.1.1.1"); code == http.StatusTooManyRequests {
 		t.Fatal("another real client was refused")
+	}
+}
+
+func TestEdgeLimitCountsASecurityEvent(t *testing.T) {
+	before := observability.SecurityEvents.Value("edge_rate_limited")
+	g := limitedGateway(map[string]int{classWrite: 1})
+	hit(g, "POST", "/api/v1/orders", "10.9.9.9")
+	hit(g, "POST", "/api/v1/orders", "10.9.9.9")
+	if got := observability.SecurityEvents.Value("edge_rate_limited"); got != before+1 {
+		t.Fatalf("security events: %v, want %v", got, before+1)
 	}
 }

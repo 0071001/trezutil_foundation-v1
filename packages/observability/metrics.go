@@ -237,6 +237,10 @@ var (
 	ProviderFailures = NewCounter("trezutil_provider_failures_total", "Failed provider attempts.", "provider", "capability", "error_code")
 	// ReadinessFailures counts readiness probes that answered "not ready".
 	ReadinessFailures = NewCounter("trezutil_readiness_failures_total", "Readiness probes that reported not ready.", "reason")
+	// SecurityEvents counts defensive events by a short fixed name (edge_rate_limited, honeypot, challenge_failed,
+	// refresh_reuse, staff_login_failed, whatsapp_signature_invalid...). Names are a closed set: never put a user,
+	// address or token in a label.
+	SecurityEvents = NewCounter("trezutil_security_events_total", "Defensive events: refused, challenged or suspicious requests.", "event")
 	// WebhookFailures counts webhooks that were rejected or could not be processed.
 	WebhookFailures = NewCounter("trezutil_webhook_failures_total", "Webhook deliveries that failed.", "service", "code")
 )

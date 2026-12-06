@@ -11,6 +11,7 @@ import (
 	"github.com/trezutil/trezutil/internal/domain"
 	"github.com/trezutil/trezutil/packages/auth"
 	"github.com/trezutil/trezutil/packages/common"
+	"github.com/trezutil/trezutil/packages/observability"
 )
 
 // IdentityUseCases is implemented by identity.Service.
@@ -130,6 +131,7 @@ func (h *IdentityHandler) RequestOTPH(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Website != "" {
 		// A script filled the hidden field. It is answered like a success so it learns nothing, and nothing is sent.
+		observability.SecurityEvents.Inc("honeypot")
 		logger := common.Logger("identity-service")
 		logger.Warn().Str("event", "security.honeypot").Str("remote", common.ClientIP(r)).Msg("security: honeypot field filled on a code request")
 		writeJSON(w, map[string]interface{}{"request_id": domain.NewID(), "expires_at": isoTime(time.Now().Add(5 * time.Minute).Unix())}, http.StatusOK)
@@ -140,6 +142,7 @@ func (h *IdentityHandler) RequestOTPH(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]interface{}{"error": Error{Code: "CHALLENGE_REQUIRED", Message: "Please confirm you are human"}, "challenge": map[string]string{"provider": "turnstile", "site_key": h.guard.SiteKey()}}, http.StatusPreconditionRequired)
 		return
 	case errors.Is(err, botguard.ErrChallengeFailed):
+		observability.SecurityEvents.Inc("challenge_failed")
 		writeJSON(w, ErrorResponse{Error: Error{Code: "CHALLENGE_FAILED", Message: "The check was not passed; try again"}}, http.StatusForbidden)
 		return
 	}
@@ -203,6 +206,7 @@ func (h *IdentityHandler) StaffLoginH(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		writeJSON(w, sessionJSON(session), http.StatusOK)
 	case errors.Is(err, domain.ErrInvalidCredentials):
+		observability.SecurityEvents.Inc("staff_login_failed")
 		auth.WriteUnauthorized(w, "INVALID_CREDENTIALS", "Email or password is incorrect")
 	default:
 		writeJSON(w, ErrorResponse{Error: Error{Code: "AUTH_FAILED", Message: "Sign-in failed"}}, http.StatusInternalServerError)

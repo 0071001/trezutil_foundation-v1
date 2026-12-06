@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/trezutil/trezutil/packages/common"
+	"github.com/trezutil/trezutil/packages/observability"
 )
 
 // Edge rate limiting. One limiter per class of request, keyed by client address, so an abusive script is slowed
@@ -108,6 +109,7 @@ func (g *Gateway) allowRate(w http.ResponseWriter, r *http.Request) bool {
 	if l == nil || l.Allow(class+"|"+clientIP(r)) {
 		return true
 	}
+	observability.SecurityEvents.Inc("edge_rate_limited")
 	g.logger.Warn().Str("class", class).Str("remote", clientIP(r)).Str("path", r.URL.Path).Msg("security: edge rate limit reached")
 	w.Header().Set("Retry-After", "60")
 	g.writeError(w, http.StatusTooManyRequests, "RATE_LIMITED", "too many requests; slow down and try again shortly", r)

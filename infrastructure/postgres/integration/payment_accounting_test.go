@@ -32,6 +32,15 @@ func (e *testEnv) sql(t *testing.T, q string, args ...interface{}) {
 	}
 }
 
+// tamperLedger runs a statement that rewrites the append-only ledger, as a database owner could on purpose (here to
+// recreate states an old release could leave behind). The guard is switched off around it, then on again.
+func (e *testEnv) tamperLedger(t *testing.T, q string, args ...interface{}) {
+	t.Helper()
+	e.sql(t, `ALTER TABLE payment_ledger DISABLE TRIGGER trg_payment_ledger_append_only`)
+	defer e.sql(t, `ALTER TABLE payment_ledger ENABLE TRIGGER trg_payment_ledger_append_only`)
+	e.sql(t, q, args...)
+}
+
 // breakLedger makes every ledger insert fail, as a database fault would; mendLedger removes the fault.
 func (e *testEnv) breakLedger(t *testing.T) {
 	e.sql(t, `CREATE OR REPLACE FUNCTION test_ledger_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected ledger fault'; END $$`)
@@ -266,7 +275,7 @@ func TestMigration000038_UpOnDuplicateDataKeepsEverythingAndDownIsClean(t *testi
 	if env.count(t, index) != 0 || env.count(t, `SELECT COUNT(*) FROM payment_ledger WHERE payment_id = $1`, p.ID) != 2 {
 		t.Fatal("duplicates must be left for a person, without the index")
 	}
-	env.sql(t, `DELETE FROM payment_ledger WHERE idempotency_key = 'old-b'`)
+	env.tamperLedger(t, `DELETE FROM payment_ledger WHERE idempotency_key = 'old-b'`)
 	env.sql(t, extractUpSection(content)) // running it again once corrected creates the guard
 	if env.count(t, index) != 1 {
 		t.Fatal("index not created after correction")
@@ -306,8 +315,8 @@ func TestReconciliation_FindsDisagreementsAndRepairsOnlyMissingLines(t *testing.
 	}
 
 	// What the earlier code could leave behind: a capture without its lines, a refund with one side only.
-	env.sql(t, `DELETE FROM payment_ledger WHERE payment_id = $1`, p.ID)
-	env.sql(t, `DELETE FROM payment_ledger WHERE refund_id IS NOT NULL AND account = 'cash'`)
+	env.tamperLedger(t, `DELETE FROM payment_ledger WHERE payment_id = $1`, p.ID)
+	env.tamperLedger(t, `DELETE FROM payment_ledger WHERE refund_id IS NOT NULL AND account = 'cash'`)
 	env.sql(t, `INSERT INTO payment_webhook_events (provider_code, provider_msg_id, organization_id, event_type, status, error_message)
 		VALUES ('test-provider', 'stuck', $1, 'payment.succeeded', 'review', 'contradiction')`, env.orgID)
 	env.sql(t, `UPDATE payment_webhook_events SET created_at = NOW() - INTERVAL '2 hours'`)

@@ -14,6 +14,7 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/trezutil/trezutil/internal/domain"
+	"github.com/trezutil/trezutil/packages/observability"
 )
 
 // Defaults for OTP issuance.
@@ -273,6 +274,7 @@ func (s *Service) spendRefresh(ctx context.Context, token, userID string) (strin
 		}
 		return sess.FamilyID, nil
 	case domain.ConsumeReused:
+		observability.SecurityEvents.Inc("refresh_reuse")
 		s.cfg.Logger.Warn().Str("user_id", userID).Str("event", "security.refresh_token_reuse").
 			Msg("security: a spent refresh token was presented again; the whole sign-in was revoked")
 	}

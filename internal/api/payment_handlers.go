@@ -10,6 +10,7 @@ import (
 	"github.com/trezutil/trezutil/internal/application/payment"
 	"github.com/trezutil/trezutil/internal/domain"
 	"github.com/trezutil/trezutil/packages/auth"
+	"github.com/trezutil/trezutil/packages/observability"
 )
 
 // PaymentUseCases defines the interface for payment operations in the API layer.
@@ -514,6 +515,7 @@ func (h *PaymentHandler) WebhookPaymentH(w http.ResponseWriter, r *http.Request)
 	if err := h.webhookHandler.ProcessWebhook(r.Context(), orgID, providerCode, signature, body); err != nil {
 		switch err {
 		case domain.ErrWebhookSignatureInvalid:
+			observability.SecurityEvents.Inc("payment_webhook_signature_invalid")
 			writeJSON(w, ErrorResponse{Error: Error{Code: "WEBHOOK_SIGNATURE_INVALID", Message: "Invalid webhook signature"}}, http.StatusUnauthorized)
 		case payment.ErrWebhookInProgress:
 			// Not acknowledged: the provider sends it again.
