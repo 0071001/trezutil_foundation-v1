@@ -1,3 +1,4 @@
+import { TrackPage } from '@/delivery/TrackPage'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { I18nProvider } from '@/lib/i18n'
 import { SessionProvider } from '@/lib/session'
@@ -34,6 +35,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/suivi/:token" element={<TrackPage />} />
       <Route path="/voice" element={<VoiceMode />} />
       <Route path="/legal" element={<Legal />} />
       <Route path="/legal/:doc" element={<Legal />} />

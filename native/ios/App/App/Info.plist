@@ -52,5 +52,7 @@
 	<string>Trezutil utilise le micro pour que vous puissiez dicter vos messages.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Trezutil transforme votre voix en texte pour écrire vos messages.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Trezutil utilise votre position pendant une livraison, pour que l’acheteur et le livreur se retrouvent.</string>
 </dict>
 </plist>

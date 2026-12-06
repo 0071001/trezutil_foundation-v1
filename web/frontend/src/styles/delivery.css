@@ -1,0 +1,18 @@
+/* The live delivery page: a map, who is on it, and what to do. Opened from a WhatsApp link, so it stands on its own. */
+.track { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; background: var(--bg, #fff); color: var(--text, #111); }
+.track-head { padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+.track-head h1 { margin: 0; font: 700 var(--fs-18, 18px) var(--font-ui); }
+.track-head p { margin: 0; color: var(--muted); font-size: var(--fs-14, 14px); }
+.track-map { min-height: 300px; height: 100%; width: 100%; background: var(--soft2, #eee); z-index: 0; }
+.track-foot { padding: 14px 16px calc(env(safe-area-inset-bottom, 0px) + 16px); border-top: 1px solid var(--line); display: grid; gap: 10px; background: var(--surface, #fff); }
+.track-who { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.track-who b { display: block; }
+.track-who small { color: var(--muted); }
+.track-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.track-actions .btn { min-height: 44px; }
+.track-note { font-size: var(--fs-13, 13px); color: var(--muted); }
+.track-warn { font-size: var(--fs-13, 13px); color: #92400e; background: #fef3c7; border-radius: 8px; padding: 8px 10px; }
+.track-gone { padding: 48px 20px; text-align: center; display: grid; gap: 10px; }
+.track-dot { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.4); }
+.track-dot.me { background: #2563eb; }
+.track-dot.other { background: #16a34a; }
