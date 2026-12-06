@@ -278,7 +278,7 @@ func main() {
 	negotiationHandler := api.NewNegotiationHandler(negotiations, logger)
 	negotiationHandler.Register(mux)
 	// The same engine from WhatsApp, where the buyer is also told when suppliers answer.
-	processor.WithNegotiations(negotiations, listingRepo)
+	processor.WithNegotiations(negotiations, listingRepo).WithSupplierDesk(negotiations)
 	waBridge.WithNegotiations(negotiations, postgres.NewNegotiationNoticeStore(db))
 	// Messages are handled only once everything they can reach is wired.
 	go waWorker.Run(context.Background())

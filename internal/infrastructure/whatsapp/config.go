@@ -17,7 +17,8 @@ const (
 //
 // templates are the messages sent first (supplier negotiation). An approved
 // template belongs to one account, so they stay on Meta whenever it is
-// configured, and follow replies only when it is not.
+// configured, and follow replies only when it is not, or when
+// NEGOTIATION_WHATSAPP_PROVIDER=kapso says the template is on the Kapso account.
 func ConversationSenderConfigs(getenv func(key, def string) string) (replies, templates SenderConfig) {
 	meta := SenderConfig{
 		BaseURL:       getenv("WHATSAPP_API_BASE_URL", metaBaseURL),
@@ -33,7 +34,8 @@ func ConversationSenderConfigs(getenv func(key, def string) string) (replies, te
 		}
 	}
 	templates = replies
-	if meta.Configured() {
+	onKapso := strings.EqualFold(strings.TrimSpace(getenv("NEGOTIATION_WHATSAPP_PROVIDER", "")), "kapso")
+	if meta.Configured() && !onKapso {
 		templates = meta
 	}
 	return replies, templates

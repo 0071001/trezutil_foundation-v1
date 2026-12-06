@@ -21,6 +21,8 @@ func TestConversationSenderConfigs(t *testing.T) {
 		{"kapso without a number does not fall back to meta for replies",
 			[]map[string]string{meta, {"KAPSO_API_KEY": "kapso-key"}},
 			SenderConfig{BaseURL: KapsoBaseURL, APIKey: "kapso-key"}, metaCfg},
+		{"templates held by the kapso account",
+			[]map[string]string{meta, kapso, {"NEGOTIATION_WHATSAPP_PROVIDER": "kapso"}}, kapsoCfg, kapsoCfg},
 		{"a kapso number without a key changes nothing",
 			[]map[string]string{meta, {"KAPSO_PHONE_NUMBER_ID": "kapso-number"}}, metaCfg, metaCfg},
 	}

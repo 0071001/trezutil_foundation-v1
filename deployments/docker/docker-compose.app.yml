@@ -168,6 +168,8 @@ services:
       PAYMENT_SERVICE_URL: http://payment-service:8083
       NEGOTIATION_WHATSAPP_TEMPLATE: ${NEGOTIATION_WHATSAPP_TEMPLATE:-}
       NEGOTIATION_WHATSAPP_TEMPLATE_LANG: ${NEGOTIATION_WHATSAPP_TEMPLATE_LANG:-fr}
+      # "kapso" when that template is on the account of the Kapso number.
+      NEGOTIATION_WHATSAPP_PROVIDER: ${NEGOTIATION_WHATSAPP_PROVIDER:-}
       # Model-assisted intent classification (keyword routing when unset).
       AI_PROVIDER: ${AI_PROVIDER:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

@@ -18,6 +18,23 @@ n'intervient dans ce dialogue.
 Chaque envoi, acceptation, refus, contre-proposition ou annulation attend un « oui » à une phrase qui dit ce qui va
 être fait. Le maximum n'apparaît dans aucun message au fournisseur ; il est visible de l'acheteur dans sa conversation.
 
+## Parcours du fournisseur
+
+Le fournisseur écrit au numéro Trezutil depuis le numéro de son compte (membre propriétaire, administrateur,
+responsable ou ventes de l'entreprise).
+
+1. « mes demandes » (ou « Demandes reçues » dans le menu) liste les demandes à répondre.
+2. « Répondre 1 », puis « Faire une offre » (prix à l'unité, délai en jours ou « passer »), « Accepter ce prix » (la
+   contre-proposition) ou « Décliner ». Raccourci : « offre 780 pour 1 ».
+3. Rien ne part sans un « oui ». Une offre envoyée depuis WhatsApp engage 7 jours.
+
+L'identité de l'acheteur et son maximum ne sont jamais montrés.
+
+Pour **avertir** le fournisseur d'une nouvelle demande hors de la fenêtre de 24 h, il faut un modèle utilitaire
+approuvé : `NEGOTIATION_WHATSAPP_TEMPLATE` (un paramètre : le texte du message),
+`NEGOTIATION_WHATSAPP_TEMPLATE_LANG`, et `NEGOTIATION_WHATSAPP_PROVIDER=kapso` si le modèle est sur le compte Kapso.
+Le message part au numéro de l'entreprise.
+
 ## Alertes à l'acheteur
 
 Pour une demande lancée depuis WhatsApp, le service de conversation écrit à l'acheteur quand un fournisseur répond,
@@ -38,7 +55,7 @@ renonce, ou que la demande expire (contrôle toutes les 30 secondes, table `what
 
 ## Limites
 
-- Le fournisseur ne répond pas encore depuis WhatsApp : il utilise le portail.
+- Une offre depuis WhatsApp ne porte pas de note ; le portail le permet.
 - Délai (48 h) et nombre de tours (2) ne se choisissent pas depuis WhatsApp ; ils se choisissent sur le site.
 - La négociation ne consomme pas de crédits, comme sur le site.
 - Le maximum de l'acheteur fait partie de l'historique de sa conversation : si un modèle d'IA est activé, un message

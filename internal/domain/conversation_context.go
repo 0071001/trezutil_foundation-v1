@@ -27,6 +27,8 @@ type ConversationContext struct {
 	// ActiveConversationID, on a messaging thread's own conversation, names the
 	// conversation the thread currently continues; empty means itself.
 	ActiveConversationID string `json:"active_conversation_id,omitempty"`
+	// SupplierDesk is a supplier answering price requests in the chat.
+	SupplierDesk *ChatSupplierDesk `json:"supplier_desk,omitempty"`
 	// Checkout is the payment of an order carried on in the chat.
 	Checkout *CheckoutState `json:"checkout,omitempty"`
 	// BlockedAction is the request a visitor made that needs an account, put back to them once they sign in (never

@@ -110,6 +110,7 @@ type ConversationProcessor struct {
 	supportContact     string
 	negotiator         Negotiator
 	listings           ListingReader
+	supplierDesk       SupplierDesk
 }
 
 // ProcessorConfig configures the ConversationProcessor.
@@ -312,13 +313,14 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 	// still visible in a chat, must never confirm a newer action.
 	paying := cx.Checkout != nil && cx.Checkout.Step == stepConfirm && cx.Checkout.Token == req.AnswersActionID
 	haggling := cx.Haggle != nil && cx.Haggle.Token != "" && cx.Haggle.Token == req.AnswersActionID
-	if req.AnswersActionID != "" && !paying && !haggling && !(cx.HasPendingConfirmation() && !p.confirmationExpired(cx) && cx.ConfirmationState.ActionID == req.AnswersActionID) {
+	answering := cx.SupplierDesk != nil && cx.SupplierDesk.Token != "" && cx.SupplierDesk.Token == req.AnswersActionID
+	if req.AnswersActionID != "" && !paying && !haggling && !answering && !(cx.HasPendingConfirmation() && !p.confirmationExpired(cx) && cx.ConfirmationState.ActionID == req.AnswersActionID) {
 		resp := domain.NewConversationResponse(tr(cx.Language, "That button is no longer valid. Nothing was changed.", "Ce bouton n’est plus valable. Rien n’a été modifié."), cx.Language)
 		return &ProcessResult{ConversationID: conv.ID, Response: resp}, nil
 	}
 
-	// Asking to negotiate sets aside an action waiting for a yes: nothing of it is done.
-	if cx.HasPendingConfirmation() && p.negotiator != nil && startsNegotiation(req.MessageText) {
+	// Asking to negotiate, or a supplier's command, sets aside an action waiting for a yes: nothing of it is done.
+	if cx.HasPendingConfirmation() && ((p.negotiator != nil && startsNegotiation(req.MessageText)) || (p.supplierDesk != nil && startsSupplier(req.MessageText))) {
 		dropQuestions(cx)
 	}
 
@@ -331,6 +333,11 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 		} else {
 			return p.handlePendingConfirmation(ctx, conv, cx, req)
 		}
+	}
+
+	// A supplier answering the price requests of their business.
+	if result, handled := p.supplierChat(ctx, conv, cx, req); handled {
+		return result, nil
 	}
 
 	// A message that is part of a negotiation, or asks for one.

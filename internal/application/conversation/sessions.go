@@ -130,7 +130,7 @@ func (p *ConversationProcessor) enter(ctx context.Context, thread, conv *domain.
 }
 
 func dropQuestions(cx *domain.ConversationContext) {
-	cx.MissingParameters, cx.PendingAction, cx.Haggle = nil, nil, nil
+	cx.MissingParameters, cx.PendingAction, cx.Haggle, cx.SupplierDesk = nil, nil, nil, nil
 	cx.ConfirmationState = domain.ConfirmationFlowState{}
 }
 
@@ -185,6 +185,14 @@ func (p *ConversationProcessor) session(ctx context.Context, thread *domain.Conv
 		}
 		p.enter(ctx, thread, other)
 		return answer(other, p.resumed(ctx, other, cx.Language))
+	case command == cmdStart+supplierStarter && p.supplierDesk != nil:
+		dropQuestions(cx)
+		resp := p.supplierBoard(ctx, cx, req.Actor.ID)
+		if cx.SupplierDesk != nil {
+			cx.SupplierDesk.UpdatedAt = time.Now().Unix()
+		}
+		touch()
+		return answer(conv, resp)
 	case command == cmdStart+negotiateStarter && p.negotiator != nil:
 		dropQuestions(cx)
 		resp := p.negotiationIntro(ctx, cx, req.Actor.ID)
@@ -223,6 +231,9 @@ func (p *ConversationProcessor) welcomeMenu(ctx context.Context, conv *domain.Co
 	}
 	if p.negotiator != nil {
 		start.Items = append(start.Items, MenuItem{Title: tr(lang, "Negotiate a price", "Négocier un prix"), Detail: tr(lang, "Ask for the best price", "Demander le meilleur prix"), Command: cmdStart + negotiateStarter})
+	}
+	if p.hasPriceRequests(ctx, conv.CustomerID) {
+		start.Items = append(start.Items, MenuItem{Title: tr(lang, "Requests received", "Demandes reçues"), Detail: tr(lang, "Answer your buyers", "Répondre à vos acheteurs"), Command: cmdStart + supplierStarter})
 	}
 	talks := MenuSection{Title: "Conversations"}
 	if title := p.conversationTitle(ctx, conv.ID, ""); canContinue && title != "" {
