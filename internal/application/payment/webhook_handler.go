@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/rs/zerolog"
 	"github.com/trezutil/trezutil/internal/domain"
@@ -183,6 +185,21 @@ func (h *WebhookHandler) ProcessWebhook(
 	return nil
 }
 
+// amountMismatch compares what the provider reports (when it reports it) with what was recorded. The currency must
+// match; the amount, an integer in the currency's minor unit, must match exactly. A provider that does not report an
+// amount is not second-guessed: its own signature and the reference already identify the payment.
+func amountMismatch(payload *WebhookPayload, want domain.Money) string {
+	if payload.Currency != "" && !strings.EqualFold(payload.Currency, want.Currency) {
+		return fmt.Sprintf("the provider reports currency %s, recorded %s", payload.Currency, want.Currency)
+	}
+	if len(payload.Amount) > 0 {
+		if got, err := strconv.ParseInt(strings.TrimSpace(string(payload.Amount)), 10, 64); err == nil && got != want.AmountMinor {
+			return fmt.Sprintf("the provider reports %d, recorded %d", got, want.AmountMinor)
+		}
+	}
+	return ""
+}
+
 // ErrWebhookInProgress: another delivery of this event is being processed; the provider should send it again.
 var ErrWebhookInProgress = errors.New("this webhook event is being processed")
 
@@ -301,6 +318,13 @@ func (h *WebhookHandler) reconcilePayment(ctx context.Context, payload *WebhookP
 			return nil
 		}
 
+		// What the provider says was paid must be what was asked for. A different amount or currency never settles
+		// the payment: the event is kept for a person and nothing changes.
+		if target == domain.PaymentStatusCaptured || target == domain.PaymentStatusAuthorized {
+			if why := amountMismatch(payload, p.Amount); why != "" {
+				return needsReview("payment %s: %s", p.ID, why)
+			}
+		}
 		now := unixNow()
 		if p.ProviderPaymentID == "" {
 			p.ProviderPaymentID = payload.ProviderPaymentID
@@ -411,6 +435,9 @@ func (h *WebhookHandler) reconcileRefund(ctx context.Context, payload *WebhookPa
 			return nil
 		}
 
+		if why := amountMismatch(payload, refund.Amount); why != "" {
+			return needsReview("refund %s: %s", refund.ID, why)
+		}
 		if err := refund.Succeed(payload.ProviderRefundID, now, now); err != nil {
 			return fmt.Errorf("failed to succeed refund: %w", err)
 		}

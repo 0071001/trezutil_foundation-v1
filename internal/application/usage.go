@@ -140,47 +140,12 @@ func (s *UsageService) MarkAction(ctx context.Context, reservationID string, sta
 	return s.reservationRepo.MarkActionState(ctx, reservationID, state)
 }
 
-// Grant adds credits to an account.
+// Grant is closed on purpose. It used to read the account, add to it and write the whole account back, which can
+// erase a reservation or a consumption made at the same moment, and it recorded no idempotency key, so a retry
+// granted twice. Credits are added only through CreditGranter.GrantCreditsTx (one transaction, one idempotency key,
+// one ledger line): see adminmanage.Service.GrantCredits and the credit purchase settlement.
 func (s *UsageService) Grant(ctx context.Context, accountID string, amount int64, reason string) error {
-	if accountID == "" {
-		return fmt.Errorf("accountID is required")
-	}
-	if amount <= 0 {
-		return fmt.Errorf("amount must be positive")
-	}
-
-	account, err := s.accountRepo.FindByID(ctx, accountID)
-	if err != nil {
-		return domain.ErrUsageAccountNotFound
-	}
-
-	now := s.clock.Now()
-	account.Granted += amount
-	account.UpdatedAt = now
-
-	if err := s.accountRepo.Update(ctx, account); err != nil {
-		return fmt.Errorf("failed to update account: %w", err)
-	}
-
-	event := domain.NewUsageEvent(
-		fmt.Sprintf("grant-%s-%d", accountID, now),
-		accountID,
-		"",
-		account.OwnerID,
-		account.TenantID,
-		domain.UsageGrant,
-		amount,
-		account.Remaining()-amount,
-		account.Remaining(),
-		account.PeriodID,
-		now,
-	)
-	event.Metadata["reason"] = reason
-	if err := s.ledgerRepo.Record(ctx, &event); err != nil {
-		return fmt.Errorf("failed to record usage event: %w", err)
-	}
-
-	return nil
+	return domain.ErrNotImplemented
 }
 
 // FindOrCreateCreditAccountByOwner finds or creates a credit account for the given owner.

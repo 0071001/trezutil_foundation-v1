@@ -467,3 +467,52 @@ func TestWebhookHandler_MultipleMessages_SamePayment(t *testing.T) {
 		}
 	}
 }
+
+// A signed event that reports another amount or currency never settles the payment: it is kept for a person.
+func TestWebhookHandler_AmountOrCurrencyMismatchIsKeptForReview(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		amount   string
+		currency string
+		settles  bool
+	}{
+		{"the right amount and currency", "1000", "USD", true},
+		{"no amount reported", "", "", true},
+		{"a smaller amount", "100", "USD", false},
+		{"a larger amount", "1000000", "USD", false},
+		{"another currency", "1000", "CDF", false},
+		{"lower-case currency of the same code", "1000", "usd", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, repo, _, _, _, events, _ := setupWebhookTestService(t)
+			p := domain.NewPayment("org-test", "order-1", domain.Money{AmountMinor: 1000, Currency: "USD"},
+				domain.PaymentMethodCard, "method-123", "provider-test", "idem-1", 1000)
+			p.ProviderPaymentID = "ext-pay-001"
+			p.Status = domain.PaymentStatusAuthorized
+			if err := repo.Create(context.Background(), p); err != nil {
+				t.Fatal(err)
+			}
+			payload := WebhookPayload{EventType: string(domain.WebhookEventPaymentSucceeded), ProviderMessageID: "msg-1",
+				ProviderPaymentID: "ext-pay-001", Status: "captured", Currency: c.currency}
+			if c.amount != "" {
+				payload.Amount = json.RawMessage(c.amount)
+			}
+			body, _ := json.Marshal(payload)
+			if err := h.ProcessWebhook(context.Background(), "org-test", "mock-provider", "sig", body); err != nil {
+				t.Fatalf("a mismatch is kept for review, not failed: %v", err)
+			}
+			got, _ := repo.FindByID(context.Background(), "org-test", p.ID)
+			if c.settles && got.Status != domain.PaymentStatusCaptured {
+				t.Fatalf("expected captured, got %s", got.Status)
+			}
+			if !c.settles {
+				if got.Status == domain.PaymentStatusCaptured {
+					t.Fatal("the payment was captured on a mismatching event")
+				}
+				if ev, _ := events.FindByProviderMessageID(context.Background(), "mock-provider", "msg-1"); ev == nil || ev.Status != domain.PaymentWebhookStatusReview {
+					t.Fatalf("the event must wait for review: %+v", ev)
+				}
+			}
+		})
+	}
+}

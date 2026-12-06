@@ -291,3 +291,46 @@ func TestUsage_StaleReservationsReleasedAndKeysScoped(t *testing.T) {
 		t.Fatalf("expected only the fresh reservation (5) to remain held, got %d", reserved)
 	}
 }
+
+// The same grant (same idempotency key) asked by 12 callers at once adds its credits once, with one ledger line,
+// and the legacy read-modify-write Grant stays closed: it cannot erase what a concurrent reservation holds.
+func TestUsage_ConcurrentGrantsWithOneKeyApplyOnce(t *testing.T) {
+	db := NewTestDB(t)
+	defer db.Close()
+	ctx := context.Background()
+	tenantID := testUUID()
+	createTestOrganization(t, db, ctx, tenantID)
+	account := seedAccount(t, db, ctx, tenantID, 0)
+	granter := postgres.NewCreditAccountRepository(db.DB)
+
+	var applied int32
+	var wg sync.WaitGroup
+	for i := 0; i < 12; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ok, _, err := granter.GrantCreditsTx(ctx, account, "one-gesture", domain.CreditGrantSourceManual, 700, tenantID, "test-period", nil, "test")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if ok {
+				atomic.AddInt32(&applied, 1)
+			}
+		}()
+	}
+	wg.Wait()
+	if applied != 1 {
+		t.Fatalf("the grant was applied %d times", applied)
+	}
+	var granted int64
+	if err := db.DB.QueryRowContext(ctx, `SELECT granted FROM credit_accounts WHERE account_id = $1`, account).Scan(&granted); err != nil || granted != 700 {
+		t.Fatalf("granted = %d (%v), want 700", granted, err)
+	}
+	if n := countRows(t, ctx, db, `SELECT COUNT(*) FROM usage_ledger WHERE account_id = $1 AND transaction_type = 'GRANT'`, account); n != 1 {
+		t.Fatalf("%d ledger lines for one grant", n)
+	}
+	if err := newUsageService(t, db).Grant(ctx, account, 500, "legacy"); err == nil {
+		t.Fatal("the unsafe read-modify-write Grant must stay closed")
+	}
+}

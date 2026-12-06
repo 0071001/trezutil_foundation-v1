@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -558,17 +559,18 @@ func TestUsageService_Release_AlreadyReleased(t *testing.T) {
 	}
 }
 
-func TestUsageService_Grant_Success(t *testing.T) {
+// The read-modify-write Grant is closed: it could erase a concurrent reservation and granted twice on a retry.
+// Credits are added only through GrantCreditsTx (see the integration tests).
+func TestUsageService_Grant_IsClosedAndChangesNothing(t *testing.T) {
 	account := &domain.CreditAccount{AccountID: "acc-1", Granted: 100, Reserved: 10, Consumed: 5}
 	repo := &fakeAccountRepo{account: account}
-	ledger := &fakeLedgerRepo{}
-	svc := NewTestUsageService(&fakePlanRepo{}, repo, ledger, &fakePolicyRepo{})
+	svc := NewTestUsageService(&fakePlanRepo{}, repo, &fakeLedgerRepo{}, &fakePolicyRepo{})
 
-	if err := svc.Grant(context.Background(), "acc-1", 50, "promotion"); err != nil {
-		t.Fatalf("grant failed: %v", err)
+	if err := svc.Grant(context.Background(), "acc-1", 50, "promotion"); !errors.Is(err, domain.ErrNotImplemented) {
+		t.Fatalf("got %v, want ErrNotImplemented", err)
 	}
-	if account.Granted != 150 {
-		t.Errorf("expected Granted=150, got %d", account.Granted)
+	if account.Granted != 100 || account.Reserved != 10 || account.Consumed != 5 {
+		t.Fatalf("the account was changed: %+v", account)
 	}
 }
 
