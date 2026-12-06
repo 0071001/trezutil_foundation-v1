@@ -48,7 +48,7 @@ func New(cfg Config, logger zerolog.Logger) *Gateway {
 		ExpectContinueTimeout: 1 * time.Second,
 		ForceAttemptHTTP2:     true,
 	}
-	return &Gateway{config: cfg, logger: logger, transport: t}
+	return &Gateway{config: cfg, logger: logger, transport: t, limits: newEdgeLimits(cfg.RateLimits)}
 }
 
 type Gateway struct {
@@ -57,6 +57,7 @@ type Gateway struct {
 	transport  *http.Transport
 	ready      atomic.Bool
 	cspLimiter reportLimiter
+	limits     *edgeLimits
 }
 
 // Handler returns the root http.Handler for the gateway.
@@ -115,6 +116,9 @@ func (g *Gateway) routes() []apiRoute {
 // apiRouter dispatches /api/v1/* to configured upstreams, rewriting prefixes
 // where internal services use a /v1/* contract.
 func (g *Gateway) apiRouter(w http.ResponseWriter, r *http.Request) {
+	if !g.allowRate(w, r) {
+		return
+	}
 	maxBody := g.config.MaxBodyBytes
 	if maxBody <= 0 {
 		maxBody = 1 << 20
@@ -548,8 +552,11 @@ func (g *Gateway) cors(next http.Handler) http.Handler {
 	})
 }
 
+// clientIP is the address of the caller as this gateway can vouch for it. X-Forwarded-For counts only when a
+// proxy of ours sits in front (TRUSTED_PROXY_HOPS >= 1); with none, the header comes straight from the client and
+// is ignored, otherwise changing it on every request would dodge every per-address limit.
 func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" && common.TrustedProxyHops() > 0 {
 		// Only the entries appended by our own proxies are trustworthy (see common.ClientIP).
 		parts := strings.Split(xff, ",")
 		i := len(parts) - common.TrustedProxyHops()

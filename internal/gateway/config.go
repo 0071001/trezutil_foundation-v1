@@ -41,6 +41,7 @@ type Config struct {
 	UpstreamTimeout time.Duration // default upstream proxy deadline
 	MaxBodyBytes    int64         // maximum accepted request body (default 1 MiB)
 	Upstreams       map[string]*Upstream
+	RateLimits      map[string]int // per-minute, per-address edge limits by class (see ratelimit.go); missing keeps the default
 }
 
 // LoadConfig builds a Config from environment variables with safe defaults
@@ -53,6 +54,7 @@ func LoadConfig() Config {
 		RequestTimeout:  durationEnv("GATEWAY_TIMEOUT", 30*time.Second),
 		UpstreamTimeout: durationEnv("GATEWAY_UPSTREAM_TIMEOUT", 30*time.Second),
 		Upstreams:       defaultUpstreams(),
+		RateLimits:      RateLimitsFromEnv(),
 	}
 }
 
