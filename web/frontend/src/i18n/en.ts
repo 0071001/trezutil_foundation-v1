@@ -1429,7 +1429,6 @@ export const en: Record<string, string> = {
   "Ex. Ciment CPJ 42.5 – sac de 50 kg": "E.g. CPJ 42.5 cement – 50 kg bag",
   "Catégorie": "Category",
   "Prix par unité": "Price per unit",
-  "Lien d’une photo (https://…, facultatif)": "Photo link (https://…, optional)",
   "Le lien de la photo doit commencer par https://": "The photo link must start with https://",
   "Publication…": "Publishing…",
   "Publier l’offre": "Publish the offer",
@@ -1896,4 +1895,8 @@ export const en: Record<string, string> = {
   "Livrer avec Trezutil": "Deliver with Trezutil",
   "Prends des courses près de toi et gagne un tarif fixe par livraison.": "Take deliveries near you and earn a fixed fee per delivery.",
   "L’espace livreur est lié à ton compte.": "The courier space is tied to your account.",
+  "Photo (facultatif)": "Photo (optional)",
+  "Retirer la photo": "Remove the photo",
+  "Envoi de la photo…": "Sending the photo…",
+  "Cette photo n’a pas pu être lue.": "This photo could not be read.",
 }

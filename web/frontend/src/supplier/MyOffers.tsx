@@ -7,7 +7,8 @@ import { formatMoney } from '@/lib/format'
 import { useSession } from '@/lib/session'
 import { useAsync } from '@/lib/useAsync'
 import { Icon } from '@/ui/Icon'
-import { Badge, Empty, ErrorNote, Loading, newId } from '@/ui/kit'
+import { Badge, Empty, ErrorNote, errorText, Loading, newId } from '@/ui/kit'
+import { uploadPhoto } from '@/supplier/photoUpload'
 import { t, tx } from '@/lib/i18n'
 
 /*
@@ -37,11 +38,19 @@ export function NewOffer({ org, storeId, sellerId, onDone }: { org: SellerOrgani
   const [kind, setKind] = useState(KINDS[0]![0])
   const [category, setCategory] = useState('')
   const [image, setImage] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [photoError, setPhotoError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
   useEffect(() => { if (!category && categories.data?.length) setCategory(categories.data[0]!.id) }, [categories.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const value = Number(price.replace(',', '.'))
   const imageOk = !image || /^https:\/\/\S+$/.test(image.trim())
+  const pick = async (file: File | undefined) => {
+    if (!file) return
+    setUploading(true)
+    setPhotoError('')
+    try { setImage(await uploadPhoto(file)) } catch (err) { setPhotoError(err instanceof Error && err.message === 'image' ? t('Cette photo n’a pas pu être lue.') : errorText(toApiError(err))) } finally { setUploading(false) }
+  }
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!title.trim() || !(value > 0) || !category || !imageOk || busy) return
@@ -74,12 +83,17 @@ export function NewOffer({ org, storeId, sellerId, onDone }: { org: SellerOrgani
         <label>{t('Prix par unité')}<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} required /></label>
         <label>{t('Devise')}<select value={currency} onChange={(e) => setCurrency(e.target.value)}><option value="USD">USD</option><option value="CDF">CDF</option></select></label>
         <label className="wide">{t('Description')}<textarea value={description} rows={3} maxLength={4000} onChange={(e) => setDescription(e.target.value)} /></label>
-        <label className="wide">{t('Lien d’une photo (https://…, facultatif)')}<input value={image} onChange={(e) => setImage(e.target.value)} inputMode="url" /></label>
+        <label className="wide">{t('Photo (facultatif)')}
+          <input type="file" accept="image/*" disabled={uploading} onChange={(e) => void pick(e.target.files?.[0])} />
+        </label>
+        {image && <p className="wide"><img src={image} alt="" style={{ maxWidth: 160, maxHeight: 120, borderRadius: 8 }} /> <button type="button" className="secondary-btn small-btn" onClick={() => setImage('')}>{t('Retirer la photo')}</button></p>}
+        {uploading && <p className="wide track-note">{t('Envoi de la photo…')}</p>}
+        {photoError && <p className="wide form-error" role="alert">{photoError}</p>}
       </div>
       {!imageOk && <p className="form-error" role="alert">{t('Le lien de la photo doit commencer par https://')}</p>}
       {error && <ErrorNote error={error} />}
       <div className="modal-actions">
-        <button type="submit" className="primary-btn" disabled={busy || !title.trim() || !(value > 0) || !category || !imageOk} aria-busy={busy}>{busy ? t('Publication…') : t('Publier l’offre')}</button>
+        <button type="submit" className="primary-btn" disabled={busy || uploading || !title.trim() || !(value > 0) || !category || !imageOk} aria-busy={busy}>{busy ? t('Publication…') : t('Publier l’offre')}</button>
       </div>
     </form>
   )

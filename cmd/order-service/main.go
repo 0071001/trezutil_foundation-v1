@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/trezutil/trezutil/infrastructure/postgres"
 	"github.com/trezutil/trezutil/internal/api"
@@ -15,6 +16,7 @@ import (
 	"github.com/trezutil/trezutil/internal/application/availability"
 	"github.com/trezutil/trezutil/internal/application/delivery"
 	"github.com/trezutil/trezutil/internal/application/hotel"
+	"github.com/trezutil/trezutil/internal/application/publishing"
 	"github.com/trezutil/trezutil/internal/application/reservations"
 	"github.com/trezutil/trezutil/internal/application/vertical"
 	"github.com/trezutil/trezutil/internal/domain"
@@ -114,7 +116,10 @@ func main() {
 	for _, step := range []string{"process", "ready", "fulfil", "complete"} {
 		mux.HandleFunc("POST /api/v1/orders/{order_id}/"+step, pathToQuery("order_id", orders.OrderStepH(step)))
 	}
-	mux.HandleFunc("GET /api/v1/listing-images/{id}", api.ListingImageH(postgres.NewListingImageStore(db)))
+	imageStore := postgres.NewListingImageStore(db)
+	mux.HandleFunc("GET /api/v1/listing-images/{id}", api.ListingImageH(imageStore))
+	mux.HandleFunc("POST /api/v1/listing-images", api.UploadListingImageH(publishing.NewService(listingUseCases, orgRepo, orgRepo, sellerRepo, storeRepo,
+		postgres.NewCategoryRepository(db), imageStore, publicWebURL())))
 	if deliveryAPI != nil {
 		deliveryAPI.Register(mux)
 	}
@@ -213,4 +218,16 @@ func tenantStaffOnly(orgs domain.OrganizationRepository, users domain.UserReposi
 			next(w, r)
 		}
 	}
+}
+
+// publicWebURL is the address people open the site at (PUBLIC_WEB_URL, else the first allowed web origin), or "".
+func publicWebURL() string {
+	base := strings.TrimRight(common.Getenv("PUBLIC_WEB_URL", ""), "/")
+	if base == "" {
+		base = strings.TrimRight(strings.TrimSpace(strings.Split(common.Getenv("CORS_ALLOWED_ORIGINS", ""), ",")[0]), "/")
+	}
+	if !strings.HasPrefix(base, "https://") && !strings.HasPrefix(base, "http://") {
+		return ""
+	}
+	return base
 }

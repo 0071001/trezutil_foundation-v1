@@ -195,6 +195,9 @@ services:
       # keep it secret and stable); without it orders cannot carry a delivery. The courier's cut is 100 % minus this.
       HANDOVER_CODE_SECRET: ${HANDOVER_CODE_SECRET:-}
       DELIVERY_COMMISSION_BPS: ${DELIVERY_COMMISSION_BPS:-1000}
+      # Photos uploaded by sellers are served under the site's address.
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
 
   payment-service:
     <<: *service
