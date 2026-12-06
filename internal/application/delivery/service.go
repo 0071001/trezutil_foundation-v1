@@ -4,6 +4,9 @@ package delivery
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
@@ -601,6 +604,55 @@ type Live struct {
 	You     string
 	Address string // where the goods go, for the carrier
 	Stale   bool   // the other side's position is old
+	// OtherName and OtherPhone say who the other side is, to call them.
+	OtherName, OtherPhone string
+}
+
+// ---- tracking links: the same map without signing in, for people who only have WhatsApp. A link belongs to one
+// side of one delivery and stops working when the delivery is over.
+
+// TrackToken makes the link token of one side of a delivery.
+func (s *Service) TrackToken(deliveryID, party string) string {
+	mac := hmac.New(sha256.New, s.secret)
+	mac.Write([]byte("delivery-track:" + deliveryID + ":" + party))
+	return deliveryID + "." + party[:1] + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)[:12])
+}
+
+func (s *Service) resolveTrack(ctx context.Context, token string) (*domain.Delivery, string, error) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return nil, "", domain.ErrDeliveryNotFound
+	}
+	party := map[string]string{"b": domain.PartyBuyer, "c": domain.PartyCourier}[parts[1]]
+	if party == "" || !hmac.Equal([]byte(s.TrackToken(parts[0], party)), []byte(token)) {
+		return nil, "", domain.ErrDeliveryNotFound
+	}
+	d, err := s.repo.FindDelivery(ctx, parts[0])
+	if err != nil {
+		return nil, "", err
+	}
+	if d.Status.IsFinal() {
+		return nil, "", domain.ErrDeliveryNotFound
+	}
+	return d, party, nil
+}
+
+// LiveByToken is LiveFor for a tracking link.
+func (s *Service) LiveByToken(ctx context.Context, token string) (*Live, error) {
+	d, party, err := s.resolveTrack(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	return s.live(ctx, d, party)
+}
+
+// ReportByToken is ReportPosition for a tracking link.
+func (s *Service) ReportByToken(ctx context.Context, token string, lat, lng float64, accuracyM int) error {
+	d, party, err := s.resolveTrack(ctx, token)
+	if err != nil {
+		return err
+	}
+	return s.report(ctx, d, party, lat, lng, accuracyM)
 }
 
 // partyOf says on which side of an active delivery a person stands, or ErrDeliveryNotFound.
@@ -633,6 +685,10 @@ func (s *Service) ReportPosition(ctx context.Context, userID, deliveryID string,
 	if err != nil {
 		return err
 	}
+	return s.report(ctx, d, party, lat, lng, accuracyM)
+}
+
+func (s *Service) report(ctx context.Context, d *domain.Delivery, party string, lat, lng float64, accuracyM int) error {
 	if !s.liveStatus(d) {
 		return domain.ErrInvalidDeliveryStep
 	}
@@ -656,9 +712,24 @@ func (s *Service) LiveFor(ctx context.Context, userID, deliveryID string) (*Live
 	if err != nil {
 		return nil, err
 	}
+	return s.live(ctx, d, party)
+}
+
+func (s *Service) live(ctx context.Context, d *domain.Delivery, party string) (*Live, error) {
 	live := &Live{DeliveryID: d.ID, Status: d.Status, You: party}
 	if party == domain.PartyCourier {
 		live.Address = d.Address
+	}
+	// The name and number of the other side, to call them: the buyer gets the carrier's, the carrier the receiver's.
+	if party == domain.PartyBuyer {
+		live.OtherName, live.OtherPhone = d.CarrierName, d.CarrierPhone
+		if d.CourierID != nil {
+			if c, err := s.repo.FindCourier(ctx, *d.CourierID); err == nil {
+				live.OtherName, live.OtherPhone = c.Name, c.Phone
+			}
+		}
+	} else {
+		live.OtherName, live.OtherPhone = d.ReceiverName, d.ReceiverPhone
 	}
 	if !s.liveStatus(d) {
 		return live, nil

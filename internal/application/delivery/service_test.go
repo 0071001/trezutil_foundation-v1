@@ -748,3 +748,47 @@ func TestBuyerAndCourierSeeEachOtherOnlyWhileItIsOnItsWay(t *testing.T) {
 		t.Error("nothing to show after delivery")
 	}
 }
+
+func TestTrackingLinksNeedNoSignInAndDieWithTheDelivery(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	d := r.place()
+	r.readyToShip(d)
+	r.approvedCourier("courier-1")
+	if _, err := r.svc.AskCourier(ctx, "seller", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.svc.Claim(ctx, "courier-1", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	buyerLink, courierLink := r.svc.TrackToken(d.ID, domain.PartyBuyer), r.svc.TrackToken(d.ID, domain.PartyCourier)
+	if buyerLink == courierLink {
+		t.Fatal("each side has its own link")
+	}
+	if err := r.svc.ReportByToken(ctx, courierLink, -4.32, 15.31, 8); err != nil {
+		t.Fatal(err)
+	}
+	live, err := r.svc.LiveByToken(ctx, buyerLink)
+	if err != nil || live.Other == nil || live.OtherName != "Joël" || live.OtherPhone == "" {
+		t.Fatalf("buyer's page: %+v %v", live, err)
+	}
+	seen, _ := r.svc.LiveByToken(ctx, courierLink)
+	if seen.OtherName != "Awa" || seen.Address == "" {
+		t.Fatalf("courier's page shows the receiver: %+v", seen)
+	}
+	for _, bad := range []string{"", "x", d.ID + ".b.AAAA", d.ID + ".c." + buyerLink[len(buyerLink)-16:], "other." + buyerLink[len(d.ID)+1:]} {
+		if _, err := r.svc.LiveByToken(ctx, bad); !errors.Is(err, domain.ErrDeliveryNotFound) {
+			t.Errorf("token %q accepted: %v", bad, err)
+		}
+	}
+	if _, err := r.svc.PickUp(ctx, "courier-1", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	det, _ := r.svc.ForBuyer(ctx, "buyer", r.order.ID)
+	if _, err := r.svc.Confirm(ctx, "courier-1", d.ID, det.Code); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.svc.LiveByToken(ctx, buyerLink); !errors.Is(err, domain.ErrDeliveryNotFound) {
+		t.Errorf("a link must die with the delivery: %v", err)
+	}
+}

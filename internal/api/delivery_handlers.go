@@ -658,7 +658,9 @@ func (h *DeliveryHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/delivery/provider/couriers", h.ProviderCouriersH)
 	mux.HandleFunc("GET /api/v1/delivery/admin/couriers", h.AdminCouriersH)
 	mux.HandleFunc("POST /api/v1/delivery/admin/couriers/{id}/approve", h.AdminApproveH)
-	mux.HandleFunc("POST /api/v1/delivery/{id}/position", h.PositionH)
+	mux.HandleFunc("GET /api/v1/delivery/track/{token}", h.TrackH)
+	mux.HandleFunc("POST /api/v1/delivery/track/{token}", h.TrackPositionH)
+	mux.HandleFunc("POST /api/v1/delivery/position/{id}", h.PositionH)
 	mux.HandleFunc("GET /api/v1/delivery/live/{id}", h.LiveH)
 	mux.HandleFunc("POST /api/v1/delivery/{id}/courier/{step}", h.CourierStepH)
 	mux.HandleFunc("POST /api/v1/delivery/{id}/{step}", h.SellerStepH)
@@ -679,7 +681,7 @@ func positionOut(p *domain.DeliveryPosition) *positionJSON {
 	return &positionJSON{Lat: p.Latitude, Lng: p.Longitude, AccuracyM: p.AccuracyM, At: p.At.Unix()}
 }
 
-// PositionH handles POST /delivery/{id}/position {lat, lng, accuracy_m}: the buyer or the carrier says where they are.
+// PositionH handles POST /delivery/position/{id} {lat, lng, accuracy_m}: the buyer or the carrier says where they are.
 func (h *DeliveryHandler) PositionH(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userOrReject(w, r)
 	if !ok {
@@ -716,5 +718,39 @@ func (h *DeliveryHandler) LiveH(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{
 		"status": string(live.Status), "label": live.Status.Label(), "you": live.You, "other": positionOut(live.Other),
 		"mine": positionOut(live.Mine), "stale": live.Stale, "address": live.Address,
+		"other_name": live.OtherName, "other_phone": live.OtherPhone,
 	}, http.StatusOK)
+}
+
+// TrackH handles GET /delivery/track/{token} (no sign-in): the live map of a tracking link sent on WhatsApp.
+func (h *DeliveryHandler) TrackH(w http.ResponseWriter, r *http.Request) {
+	live, err := h.svc.LiveByToken(r.Context(), r.PathValue("token"))
+	if err != nil {
+		deliveryFailure(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, map[string]any{
+		"status": string(live.Status), "label": live.Status.Label(), "you": live.You, "other": positionOut(live.Other),
+		"mine": positionOut(live.Mine), "stale": live.Stale, "address": live.Address,
+		"other_name": live.OtherName, "other_phone": live.OtherPhone,
+	}, http.StatusOK)
+}
+
+// TrackPositionH handles POST /delivery/track/{token} (no sign-in).
+func (h *DeliveryHandler) TrackPositionH(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Lat       float64 `json:"lat"`
+		Lng       float64 `json:"lng"`
+		AccuracyM int     `json:"accuracy_m"`
+	}
+	if err := readJSONBody(r, &in); err != nil {
+		writeJSON(w, ErrorResponse{Error: Error{Code: "INVALID_REQUEST", Message: "Invalid request format"}}, http.StatusBadRequest)
+		return
+	}
+	if err := h.svc.ReportByToken(r.Context(), r.PathValue("token"), in.Lat, in.Lng, in.AccuracyM); err != nil {
+		deliveryFailure(w, err)
+		return
+	}
+	writeJSON(w, map[string]string{"status": "recorded"}, http.StatusOK)
 }
