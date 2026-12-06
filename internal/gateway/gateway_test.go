@@ -401,14 +401,26 @@ func TestSPAStaticFallback(t *testing.T) {
 		t.Fatalf("GET / body: want SPA, got %q", string(b))
 	}
 
-	// unknown client route falls back to index (SPA)
-	resp2, err := http.Get(srv.URL + "/nonexistent-route")
+	// a client route of the app falls back to index (SPA), 200
+	resp2, err := http.Get(srv.URL + "/purchases/o-1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp2.Body.Close()
 	if resp2.StatusCode != http.StatusOK {
-		t.Fatalf("GET /nonexistent-route: want 200 fallback, got %d", resp2.StatusCode)
+		t.Fatalf("GET /purchases/o-1: want 200 fallback, got %d", resp2.StatusCode)
+	}
+	// an address the app does not have is a 404 (not a soft 404 that search engines would index), still with the app's page
+	resp3, err := http.Get(srv.URL + "/nonexistent-route")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp3.Body.Close()
+	if resp3.StatusCode != http.StatusNotFound {
+		t.Fatalf("GET /nonexistent-route: want 404, got %d", resp3.StatusCode)
+	}
+	if b3, _ := io.ReadAll(resp3.Body); string(b3) != "TREZUTIL SPA" {
+		t.Fatalf("the 404 still carries the app's page: %q", string(b3))
 	}
 }
 

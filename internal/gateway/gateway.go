@@ -270,12 +270,8 @@ func (g *Gateway) staticHandler(w http.ResponseWriter, r *http.Request) {
 			g.writeError(w, http.StatusBadRequest, "INVALID_PATH", "invalid path", r)
 			return
 		}
-		if info, err := os.Stat(full); err == nil && !info.IsDir() {
-			http.ServeFile(w, r, full)
-			return
-		}
 	}
-	http.ServeFile(w, r, filepath.Join(root, "index.html"))
+	serveStatic(w, r, root)
 }
 
 // -- helpers -------------------------------------------------------------
@@ -393,6 +389,9 @@ func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			h.Set("X-Robots-Tag", "noindex, nofollow") // the API is never a search result
+		}
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		// The microphone is allowed to this site only: voice dictation needs it. The camera is not used.
