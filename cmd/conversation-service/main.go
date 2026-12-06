@@ -311,6 +311,11 @@ func main() {
 		}, publicWebURL())
 		processor.WithDeliveries(deliveries)
 		waBridge.WithDeliveries(deliveries)
+		if tpl := common.Getenv("DELIVERY_WHATSAPP_TEMPLATE", ""); tpl != "" && templateSender != nil {
+			waBridge.WithDeliveryTemplate(templateSender, tpl, common.Getenv("DELIVERY_WHATSAPP_TEMPLATE_LANG", "fr"))
+		} else {
+			logger.Warn().Msg("DELIVERY_WHATSAPP_TEMPLATE not set: delivery notices reach only people who wrote to Trezutil in the last 24 hours")
+		}
 		go every(20*time.Second, func(ctx context.Context) {
 			if _, err := waBridge.NotifyDeliveries(ctx); err != nil {
 				logger.Warn().Err(err).Msg("delivery notices failed")

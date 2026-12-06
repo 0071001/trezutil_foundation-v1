@@ -46,6 +46,9 @@ type Bridge struct {
 	negotiationNotices domain.NegotiationNoticeStore
 	deliveryNotices    DeliveryNotices
 	mediaFetcher       MediaFetcher
+	templateSender     TemplateSender
+	templateName       string
+	templateLang       string
 	photoKeeper        PhotoKeeper
 	failedNotices      map[string]int
 	limit, warnings    *common.WindowLimiter

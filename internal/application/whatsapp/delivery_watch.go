@@ -22,6 +22,21 @@ func (b *Bridge) WithDeliveries(notices DeliveryNotices) *Bridge {
 	return b
 }
 
+// TemplateSender sends an approved template, the only message WhatsApp delivers outside the 24 hours that follow a
+// person's own message.
+type TemplateSender interface {
+	SendTemplate(ctx context.Context, to, name, language string, params []string) (string, error)
+}
+
+// WithDeliveryTemplate lets a delivery notice go as a template (one variable: the sentence) when the free message is
+// refused because the person has not written for a day. Without it such notices are given up after a few tries.
+func (b *Bridge) WithDeliveryTemplate(sender TemplateSender, name, language string) *Bridge {
+	if sender != nil && name != "" {
+		b.templateSender, b.templateName, b.templateLang = sender, name, language
+	}
+	return b
+}
+
 // NotifyDeliveries sends the notices the delivery engine has pending and returns how many went out. A notice the
 // channel refuses (outside WhatsApp's 24-hour window, without a template) is tried a few times then given up; the
 // person can always ask "où est ma livraison". It is run periodically, by one caller at a time.
@@ -36,7 +51,15 @@ func (b *Bridge) NotifyDeliveries(ctx context.Context) (int, error) {
 	sent := 0
 	for _, n := range pending {
 		key := "delivery:" + n.Kind + ":" + n.DeliveryID + ":" + string(n.Status) + ":" + n.Phone
-		if err := b.sender.SendOutbound(ctx, n.Phone, []whatsappinfra.OutboundMessage{{Type: "text", Text: n.Text}}); err != nil {
+		err := b.sender.SendOutbound(ctx, n.Phone, []whatsappinfra.OutboundMessage{{Type: "text", Text: n.Text}})
+		if err != nil && b.templateSender != nil {
+			if _, terr := b.templateSender.SendTemplate(ctx, n.Phone, b.templateName, b.templateLang, []string{n.Text}); terr == nil {
+				err = nil
+			} else {
+				b.logger.Warn().Err(terr).Str("delivery_id", n.DeliveryID).Msg("WhatsApp delivery template not delivered")
+			}
+		}
+		if err != nil {
 			b.failedNotices[key]++
 			b.logger.Warn().Err(err).Str("delivery_id", n.DeliveryID).Str("kind", n.Kind).Int("attempt", b.failedNotices[key]).Msg("WhatsApp delivery notice not delivered")
 			if b.failedNotices[key] < noticeTries {

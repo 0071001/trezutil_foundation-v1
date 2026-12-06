@@ -154,7 +154,10 @@ services:
       WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
       # Negotiation: the supplier portal link, and the approved WhatsApp template suppliers are told with (none: portal only).
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-}
-      # Delivery on WhatsApp: the same secret as order-service (see there).
+      # Delivery on WhatsApp: the same secret as order-service (see there). The template (one variable) carries the
+      # notices to people who have not written for 24 hours.
+      DELIVERY_WHATSAPP_TEMPLATE: ${DELIVERY_WHATSAPP_TEMPLATE:-}
+      DELIVERY_WHATSAPP_TEMPLATE_LANG: ${DELIVERY_WHATSAPP_TEMPLATE_LANG:-fr}
       HANDOVER_CODE_SECRET: ${HANDOVER_CODE_SECRET:-}
       DELIVERY_COMMISSION_BPS: ${DELIVERY_COMMISSION_BPS:-1000}
       # Used for the site's address when PUBLIC_WEB_URL is empty (first origin): the links sent in chats.
