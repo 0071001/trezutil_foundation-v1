@@ -1770,6 +1770,378 @@ paths:
         '409': { description: 'WEBHOOK_IN_PROGRESS: send it again', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '500': { description: 'Not processed: send it again', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
 
+  /delivery/options:
+    get:
+      summary: Delivery options for an order's seller (zones and fees)
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/zones:
+    get:
+      summary: Delivery zones and fees of the caller's business
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Create or change a delivery zone of the caller's business
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/settings:
+    get:
+      summary: Delivery settings of the caller's business
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Change delivery settings of the caller's business
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/seller:
+    get:
+      summary: Deliveries of the caller's business
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/mine:
+    get:
+      summary: Deliveries of the signed-in buyer
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/orders/{order_id}:
+    get:
+      summary: The delivery attached to an order
+      parameters:
+        - {name: order_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Attach a delivery (address, zone) to an order
+      parameters:
+        - {name: order_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/{id}:
+    get:
+      summary: One delivery with its timeline
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/{id}/{step}:
+    post:
+      summary: Advance a delivery as the seller (preparing, ready, handover...)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: step, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/{id}/courier/{step}:
+    post:
+      summary: Advance a delivery as its courier (pickup, handover code, failed)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: step, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/couriers/me:
+    get:
+      summary: The caller's courier profile
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/couriers:
+    post:
+      summary: Register as a courier
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/couriers/me/online:
+    post:
+      summary: Go online or offline
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/couriers/me/zones:
+    post:
+      summary: Choose the zones a courier serves
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/couriers/board:
+    get:
+      summary: Open delivery requests in the courier's zones
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/couriers/deliveries:
+    get:
+      summary: The courier's own deliveries
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/provider/couriers:
+    get:
+      summary: Couriers of the caller's delivery company
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/admin/couriers:
+    get:
+      summary: Couriers waiting for approval (staff)
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/admin/couriers/{id}/approve:
+    post:
+      summary: Approve a courier (staff)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/live/{id}:
+    get:
+      summary: Live positions of both sides of a delivery, for a signed-in party
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/position/{id}:
+    post:
+      summary: Report the caller's position for a delivery
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /delivery/track/{token}:
+    get:
+      summary: Public tracking page data, by capability token
+      security: []
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Report a position from a tracking link, by capability token
+      security: []
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /listing-images/{id}:
+    get:
+      summary: A listing photo (public, immutable)
+      security: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /listing-images:
+    post:
+      summary: Upload a listing photo (sellers only, multipart field 'file')
+      responses:
+        '201':
+          description: Created
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/logout:
+    post:
+      summary: End the sign-in a refresh token belongs to (always 204)
+      security: []
+      responses:
+        '204':
+          description: Done
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/logout-all:
+    post:
+      summary: End every sign-in of the caller, on every device
+      responses:
+        '204':
+          description: Done
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerAuth:

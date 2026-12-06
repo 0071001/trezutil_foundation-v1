@@ -158,3 +158,17 @@ func durationOr(key string, def time.Duration) time.Duration {
 	}
 	return def
 }
+
+// RequireUserFor answers 401 before anything else when needs(r) is true and the caller is anonymous. Handlers still
+// authorize each resource; this makes the refusal of an anonymous caller uniform and independent of the order in
+// which a handler validates its parameters (so it cannot be turned into a probe of which ids or parameters exist).
+// Place it inside Authenticator.Middleware.
+func RequireUserFor(next http.Handler, needs func(*http.Request) bool) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if needs(r) && UserID(r.Context()) == "" {
+			WriteUnauthorized(w, "AUTHENTICATION_REQUIRED", "Sign in to perform this action")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

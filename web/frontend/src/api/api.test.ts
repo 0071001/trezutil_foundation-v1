@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { http, SESSION_EXPIRED_EVENT, tokens, ApiError } from '@/api/client'
+import { authApi } from '@/api/auth'
 import { conversationsApi, mapReply } from '@/api/conversations'
 import { creditsApi } from '@/api/credits'
 import { supplierApi } from '@/api/supplier'
@@ -58,6 +59,32 @@ describe('http client', () => {
     expect(expired).toHaveBeenCalledTimes(1)
     expect(tokens.access()).toBeNull()
     window.removeEventListener(SESSION_EXPIRED_EVENT, expired)
+  })
+
+  it('keeps the session when another tab renewed it first (a refresh token is spent on use)', async () => {
+    signIn('old', 'r1')
+    let orders = 0
+    mockApi({
+      'GET /orders': () => (orders++ === 0 ? { status: 401 } : { body: { items: [] } }),
+      // The server refuses the second use of r1, but another tab has already stored the successor.
+      'POST /auth/refresh': () => { tokens.save({ tokens: { access_token: 'new', refresh_token: 'r2', expires_at: '' } }); return { status: 401 } },
+    })
+    const expired = vi.fn()
+    window.addEventListener(SESSION_EXPIRED_EVENT, expired)
+    await expect(http.get('/orders')).resolves.toBeDefined()
+    expect(expired).not.toHaveBeenCalled()
+    expect(tokens.refresh()).toBe('r2')
+    window.removeEventListener(SESSION_EXPIRED_EVENT, expired)
+  })
+
+  it('ends the sign-in on the server when signing out, then clears the device', async () => {
+    signIn('tok', 'r1')
+    const { calls } = mockApi({ 'POST /auth/logout': () => ({ status: 204 }) })
+    authApi.signOut()
+    expect(calls.map((c) => c.path)).toEqual(['/auth/logout'])
+    expect(calls[0].body).toEqual({ refresh_token: 'r1' })
+    expect(tokens.access()).toBeNull()
+    expect(tokens.refresh()).toBeNull()
   })
 
   it('maps the backend error envelope and network failures', async () => {

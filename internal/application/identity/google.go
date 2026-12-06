@@ -165,7 +165,7 @@ func (s *Service) SignInWithGoogle(ctx context.Context, credential, nonce string
 			return nil, domain.ErrUserSuspended
 		}
 		_ = s.cfg.Identities.Touch(ctx, domain.IdentityProviderGoogle, id.Subject, verifiedEmail(id), id.Name)
-		return s.issueSession(user)
+		return s.issueSession(ctx, user)
 	}
 
 	email := verifiedEmail(id)
@@ -197,7 +197,7 @@ func (s *Service) SignInWithGoogle(ctx context.Context, credential, nonce string
 			// The same Google account was signed in twice at once: use the account the other request created.
 			if other, ferr := s.cfg.Identities.FindUserID(ctx, domain.IdentityProviderGoogle, id.Subject); ferr == nil && other != "" {
 				if u, uerr := s.cfg.Users.FindByID(ctx, other); uerr == nil {
-					return s.issueSession(u)
+					return s.issueSession(ctx, u)
 				}
 			}
 		}
@@ -207,7 +207,7 @@ func (s *Service) SignInWithGoogle(ctx context.Context, credential, nonce string
 		user = reloaded
 	}
 	s.cfg.Logger.Info().Str("user_id", user.ID).Msg("account created with Google")
-	return s.issueSession(user)
+	return s.issueSession(ctx, user)
 }
 
 // emailTaken reports whether an account already uses the address (case-insensitive). When it cannot be checked the

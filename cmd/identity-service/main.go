@@ -87,6 +87,9 @@ func main() {
 		Google:     googleVerifier(),
 		Identities: postgres.NewExternalIdentityRepository(db),
 		Nonces:     postgres.NewOTPChallengeRepository(db),
+		Sessions:   postgres.NewAuthSessionRepository(db),
+		// Tokens issued before sessions were kept are adopted once; set AUTH_ALLOW_LEGACY_REFRESH=false 30 days after release.
+		AllowLegacyRefresh: common.Getenv("AUTH_ALLOW_LEGACY_REFRESH", "true") != "false",
 		// What becomes of the messages carrying the codes (statuses arrive on the WhatsApp webhook).
 		Deliveries: postgres.NewOTPChallengeRepository(db),
 	})
@@ -113,6 +116,8 @@ func main() {
 	api.NewPhoneHandler(svc, common.GetenvInt("OTP_MAX_PER_IP_10MIN", 20)).Register(mux)
 	mux.HandleFunc("POST /api/v1/auth/staff/login", h.StaffLoginH)
 	mux.HandleFunc("POST /api/v1/auth/refresh", h.RefreshH)
+	mux.HandleFunc("POST /api/v1/auth/logout", h.LogoutH)
+	mux.HandleFunc("POST /api/v1/auth/logout-all", h.LogoutAllH)
 	api.NewGoogleAuthHandler(svc, svc, common.GetenvInt("GOOGLE_SIGN_IN_MAX_PER_IP_10MIN", 30)).Register(mux)
 	mux.HandleFunc("GET /api/v1/auth/users/me", h.MeH)
 	mux.HandleFunc("PATCH /api/v1/auth/users/me", h.UpdateMeH)
@@ -211,7 +216,11 @@ func main() {
 	mux.HandleFunc("GET /readyz", common.ReadyHandler(db))
 
 	authn := auth.NewAuthenticator(tokens)
-	srv := common.NewServer(":"+common.Getenv("HTTP_PORT", "8086"), common.Observe("identity-service", logger, authn.Middleware(mux)))
+	srv := common.NewServer(":"+common.Getenv("HTTP_PORT", "8086"), common.Observe("identity-service", logger, authn.Middleware(auth.RequireUserFor(mux, func(r *http.Request) bool {
+		// Changing who belongs to an organization, and ending every session, are never anonymous.
+		return (r.Method == http.MethodPost || r.Method == http.MethodDelete) && r.URL.Path == "/api/v1/organizations/members" ||
+			r.URL.Path == "/api/v1/auth/logout-all"
+	}))))
 	if err := common.Run(srv, logger, "identity-service"); err != nil {
 		log.Fatalf("identity-service: %v", err)
 	}

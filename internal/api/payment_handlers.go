@@ -57,7 +57,9 @@ func (h *PaymentHandler) WithAccessPolicy(access PaymentAccess) *PaymentHandler 
 // authorize runs check (when a policy is configured) and writes 403/404 on refusal.
 func (h *PaymentHandler) authorize(w http.ResponseWriter, check func(PaymentAccess) error) bool {
 	if h.access == nil {
-		return true
+		// Fail closed: a handler built without a policy must not let anyone through.
+		writeJSON(w, ErrorResponse{Error: Error{Code: "FORBIDDEN", Message: "Insufficient permissions"}}, http.StatusForbidden)
+		return false
 	}
 	err := check(h.access)
 	switch {

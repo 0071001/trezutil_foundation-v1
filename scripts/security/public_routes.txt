@@ -1,0 +1,7 @@
+# Routes that are open to anonymous callers on purpose (each returns public data or refuses by its own rules).
+# Anything else answering without a token fails scripts/security/route_matrix.py.
+POST /api/v1/auth/refresh
+GET /api/v1/hotels/availability
+GET /api/v1/sellers
+GET /api/v1/stores
+GET /api/v1/site/content

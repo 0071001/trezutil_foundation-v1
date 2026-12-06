@@ -62,7 +62,7 @@ func TestAHashMadeWithFewerIterationsStillVerifies(t *testing.T) {
 
 func TestValidatePassword(t *testing.T) {
 	const email = "guilbertmkap@gmail.com"
-	for _, p := range []string{"Kap0071001", "Une-Phrase-Longue-2026", "abcDEF1234", "tout en minuscule 12345"} {
+	for _, p := range []string{"test-only-Password-9f3c1", "Une-Phrase-Longue-2026", "abcDEF1234", "tout en minuscule 12345"} {
 		if err := ValidatePassword(p, email); err != nil {
 			t.Errorf("%q should be accepted: %v", p, err)
 		}

@@ -201,6 +201,46 @@ func (h *IdentityHandler) RefreshH(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, sessionJSON(session), http.StatusOK)
 }
 
+// SessionEnder is implemented by identity.Service.
+type SessionEnder interface {
+	Logout(ctx context.Context, refreshToken string) error
+	LogoutAll(ctx context.Context, userID string) error
+}
+
+// LogoutH handles POST /api/v1/auth/logout {"refresh_token"}: ends that sign-in on the server. The answer is the same
+// whether or not the token was known, so it reveals nothing.
+func (h *IdentityHandler) LogoutH(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if err := readJSONBody(r, &req); err != nil || req.RefreshToken == "" {
+		writeJSON(w, ErrorResponse{Error: Error{Code: "INVALID_REQUEST", Message: "refresh_token is required"}}, http.StatusBadRequest)
+		return
+	}
+	if e, ok := h.useCases.(SessionEnder); ok {
+		if err := e.Logout(r.Context(), req.RefreshToken); err != nil {
+			writeJSON(w, ErrorResponse{Error: Error{Code: "LOGOUT_FAILED", Message: "Sign-out failed, try again"}}, http.StatusInternalServerError)
+			return
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// LogoutAllH handles POST /api/v1/auth/logout-all: ends every sign-in of the caller, on every device.
+func (h *IdentityHandler) LogoutAllH(w http.ResponseWriter, r *http.Request) {
+	userID, ok := auth.RequireUser(w, r)
+	if !ok {
+		return
+	}
+	if e, ok := h.useCases.(SessionEnder); ok {
+		if err := e.LogoutAll(r.Context(), userID); err != nil {
+			writeJSON(w, ErrorResponse{Error: Error{Code: "LOGOUT_FAILED", Message: "Sign-out failed, try again"}}, http.StatusInternalServerError)
+			return
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // MeH handles GET /api/v1/auth/users/me
 func (h *IdentityHandler) MeH(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.RequireUser(w, r)

@@ -126,7 +126,7 @@ func (noSender) Send(context.Context, string, string) error { return nil }
 
 const (
 	adminEmail = "guilbertmkap@gmail.com"
-	adminPass  = "Kap0071001"
+	adminPass  = "test-only-Password-9f3c1"
 )
 
 // staffFixture builds a service with one provisioned admin and a controllable clock.

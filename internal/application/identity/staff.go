@@ -70,7 +70,7 @@ func (s *Service) StaffLogin(ctx context.Context, rawEmail, password string) (*S
 		return nil, err
 	}
 	log.Info().Str("user_id", user.ID).Str("result", "ok").Msg("staff signed in")
-	return s.issueSession(user)
+	return s.issueSession(ctx, user)
 }
 
 // StaffInput describes a staff account to create or update.

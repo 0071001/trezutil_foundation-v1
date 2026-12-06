@@ -13,6 +13,13 @@ import (
 	"github.com/trezutil/trezutil/internal/domain"
 )
 
+// allowAllPayments lets every actor through: these tests are about the outcome of a refund, not who may ask for it.
+type allowAllPayments struct{}
+
+func (allowAllPayments) CanCreate(context.Context, string, string, string) error { return nil }
+func (allowAllPayments) CanView(context.Context, string, string, string) error   { return nil }
+func (allowAllPayments) CanManage(context.Context, string, string, string) error { return nil }
+
 type refundUseCases struct {
 	PaymentUseCases
 	err error
@@ -35,7 +42,7 @@ func TestPaymentHandler_RefundOutcomes(t *testing.T) {
 		{domain.ErrIdempotencyConflict, http.StatusConflict, "IDEMPOTENCY_CONFLICT"},
 	} {
 		mux := http.NewServeMux()
-		mux.HandleFunc("POST /api/v1/payments/{payment_id}/refunds", NewPaymentHandler(refundUseCases{err: c.err}, nil).RefundPaymentH)
+		mux.HandleFunc("POST /api/v1/payments/{payment_id}/refunds", NewPaymentHandler(refundUseCases{err: c.err}, nil).WithAccessPolicy(allowAllPayments{}).RefundPaymentH)
 		req := asQueryUser(httptest.NewRequest(http.MethodPost, "/api/v1/payments/p1/refunds?organization_id=o1&user_id=staff",
 			bytes.NewReader([]byte(`{"amount_minor":100,"currency":"USD"}`))))
 		rec := httptest.NewRecorder()
@@ -43,5 +50,17 @@ func TestPaymentHandler_RefundOutcomes(t *testing.T) {
 		if rec.Code != c.code || !strings.Contains(rec.Body.String(), c.want) {
 			t.Fatalf("%v: %d %s", c.err, rec.Code, rec.Body.String())
 		}
+	}
+}
+
+// A handler built without an access policy refuses everything: it must never fail open.
+func TestPaymentHandlerWithoutAPolicyFailsClosed(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/payments/{payment_id}", NewPaymentHandler(refundUseCases{}, nil).GetPaymentH)
+	req := asQueryUser(httptest.NewRequest(http.MethodGet, "/api/v1/payments/p1?organization_id=o1&user_id=u1", nil))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("got %d, want 403", rec.Code)
 	}
 }

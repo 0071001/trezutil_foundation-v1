@@ -6,6 +6,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"strings"
 	"os"
 	"time"
 
@@ -141,7 +142,10 @@ func main() {
 	mux.HandleFunc("GET /healthz", common.HealthHandler)
 	mux.HandleFunc("GET /readyz", common.ReadyHandler(db))
 
-	srv := common.NewServer(":"+common.Getenv("HTTP_PORT", "8083"), common.Observe("payment-service", logger, authn.Middleware(mux)))
+	srv := common.NewServer(":"+common.Getenv("HTTP_PORT", "8083"), common.Observe("payment-service", logger, authn.Middleware(auth.RequireUserFor(mux, func(r *http.Request) bool {
+		// Everything under /payments needs a signed-in caller; provider webhooks authenticate by signature instead.
+		return strings.HasPrefix(r.URL.Path, "/api/v1/payments")
+	}))))
 	if err := common.Run(srv, logger, "payment-service"); err != nil {
 		log.Fatalf("payment-service: %v", err)
 	}

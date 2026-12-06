@@ -17,6 +17,11 @@ func main() {
 		log.Fatalf("api-gateway: %v", err)
 	}
 	gw := gateway.New(cfg, logger)
+	if auth.Strict() && common.TrustedProxyHops() == 0 {
+		// Behind the host's reverse proxy every visitor then has the proxy's address, so per-address limits would
+		// throttle everyone together. Expected only when the gateway is exposed to the internet directly.
+		logger.Warn().Msg("TRUSTED_PROXY_HOPS is 0: client addresses come from the TCP peer; set it to the number of proxies in front of this gateway")
+	}
 
 	srv := common.NewServer(cfg.Addr, gw.Handler())
 	// Proxied responses (e.g. search) may take longer than the default write timeout.

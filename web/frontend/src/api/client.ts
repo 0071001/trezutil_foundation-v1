@@ -69,7 +69,12 @@ export function refreshSession(): Promise<RefreshOutcome> {
     credentials: 'same-origin',
   })
     .then(async (res): Promise<RefreshOutcome> => {
-      if (!res.ok) return res.status === 401 || res.status === 403 || res.status === 400 ? 'refused' : 'unavailable'
+      if (!res.ok) {
+        // Each refresh token is spent on use. If another tab renewed the session first, the token stored now is
+        // already the new one: the session is alive, this tab simply lost the race.
+        if (tokens.refresh() !== refreshToken && tokens.refresh()) return 'renewed'
+        return res.status === 401 || res.status === 403 || res.status === 400 ? 'refused' : 'unavailable'
+      }
       const data = (await res.json()) as Partial<Session>
       if (!data.tokens?.access_token) return 'refused'
       tokens.save(data as Session)

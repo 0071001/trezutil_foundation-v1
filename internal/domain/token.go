@@ -125,6 +125,18 @@ func (s *jwtTokenService) ValidateRefreshToken(tokenString string) (string, erro
 	return claims.UserID, nil
 }
 
+// InspectRefreshToken verifies a refresh token like ValidateRefreshToken and also returns its id and expiry.
+func (s *jwtTokenService) InspectRefreshToken(tokenString string) (*RefreshClaims, error) {
+	claims, err := s.parse(tokenString, TokenTypeRefresh)
+	if err != nil {
+		return nil, err
+	}
+	if claims.ID == "" || claims.ExpiresAt == nil {
+		return nil, errors.New("refresh token has no id")
+	}
+	return &RefreshClaims{UserID: claims.UserID, ID: claims.ID, ExpiresAt: claims.ExpiresAt.Unix()}, nil
+}
+
 // parse verifies signature, algorithm, expiry, issuer, audience and token type.
 func (s *jwtTokenService) parse(tokenString, wantType string) (*Claims, error) {
 	if s.config.SecretKey == "" {

@@ -69,6 +69,12 @@ type Config struct {
 	Deliveries domain.OTPDeliveryStore
 	// Nonces, when set, makes each Google sign-in nonce usable once.
 	Nonces domain.NonceStore
+	// Sessions, when set, keeps every refresh token on the server: each is spent when used (rotation), a spent token
+	// presented again revokes the whole sign-in, and sign-out ends it. Nil keeps the older stateless behaviour.
+	Sessions domain.SessionStore
+	// AllowLegacyRefresh accepts, once, a refresh token issued before sessions were kept. Turn it off one refresh-token
+	// lifetime after the release, when no such token can still be valid.
+	AllowLegacyRefresh bool
 }
 
 // Service issues and verifies OTP challenges and manages sessions.
@@ -180,7 +186,7 @@ func (s *Service) VerifyOTP(ctx context.Context, challengeID, code string) (*Ses
 			s.cfg.Logger.Error().Err(err).Str("event", "sign_in_hook_failed").Msg("team invitations could not be accepted at sign-in")
 		}
 	}
-	return s.issueSession(user)
+	return s.issueSession(ctx, user)
 }
 
 // redeem checks the code of a challenge and uses the challenge up: a code works once.
@@ -214,6 +220,13 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (*Session, e
 	if err != nil {
 		return nil, domain.ErrInvalidOTP
 	}
+	family := ""
+	if s.cfg.Sessions != nil {
+		family, err = s.spendRefresh(ctx, refreshToken, userID)
+		if err != nil {
+			return nil, err
+		}
+	}
 	user, err := s.cfg.Users.FindByID(ctx, userID)
 	if err != nil {
 		return nil, domain.ErrUserNotFound
@@ -221,7 +234,71 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (*Session, e
 	if user.IsSuspended() {
 		return nil, domain.ErrUserSuspended
 	}
-	return s.issueSession(user)
+	return s.issueSessionIn(ctx, user, family)
+}
+
+// raceGraceSeconds: the same refresh token presented twice within this many seconds is two requests racing (an app
+// and a tab), not theft: the second is refused and nothing is revoked.
+const raceGraceSeconds = 10
+
+// spendRefresh marks the presented refresh token used and returns the family its successor joins.
+func (s *Service) spendRefresh(ctx context.Context, token, userID string) (string, error) {
+	insp, ok := s.cfg.Tokens.(domain.RefreshInspector)
+	if !ok {
+		return "", nil
+	}
+	claims, err := insp.InspectRefreshToken(token)
+	if err != nil || claims.UserID != userID {
+		return "", domain.ErrInvalidOTP
+	}
+	now := s.cfg.Clock()
+	res, sess, err := s.cfg.Sessions.Consume(ctx, claims.ID, now, raceGraceSeconds)
+	if err != nil {
+		return "", err
+	}
+	if res == domain.ConsumeUnknown && s.cfg.AllowLegacyRefresh {
+		// A token from before sessions were kept: adopt it as the start of a family, then spend it.
+		if err := s.cfg.Sessions.Register(ctx, domain.RefreshSession{ID: claims.ID, FamilyID: claims.ID, UserID: userID, ExpiresAt: claims.ExpiresAt}, now); err != nil {
+			return "", err
+		}
+		res, sess, err = s.cfg.Sessions.Consume(ctx, claims.ID, now, raceGraceSeconds)
+		if err != nil {
+			return "", err
+		}
+	}
+	switch res {
+	case domain.ConsumeOK:
+		if sess.UserID != userID {
+			return "", domain.ErrInvalidOTP
+		}
+		return sess.FamilyID, nil
+	case domain.ConsumeReused:
+		s.cfg.Logger.Warn().Str("user_id", userID).Str("event", "security.refresh_token_reuse").
+			Msg("security: a spent refresh token was presented again; the whole sign-in was revoked")
+	}
+	return "", domain.ErrInvalidOTP
+}
+
+// Logout ends the sign-in a refresh token belongs to. It never fails on a token it cannot read: signing out twice,
+// or with an expired token, is not an error.
+func (s *Service) Logout(ctx context.Context, refreshToken string) error {
+	insp, ok := s.cfg.Tokens.(domain.RefreshInspector)
+	if s.cfg.Sessions == nil || !ok {
+		return nil
+	}
+	claims, err := insp.InspectRefreshToken(refreshToken)
+	if err != nil {
+		return nil
+	}
+	return s.cfg.Sessions.RevokeFamily(ctx, claims.ID, s.cfg.Clock())
+}
+
+// LogoutAll ends every sign-in of the user, on every device.
+func (s *Service) LogoutAll(ctx context.Context, userID string) error {
+	if s.cfg.Sessions == nil {
+		return nil
+	}
+	return s.cfg.Sessions.RevokeUser(ctx, userID, s.cfg.Clock())
 }
 
 // Me returns the authenticated user.
@@ -289,7 +366,12 @@ func FindOrCreateVerifiedUser(ctx context.Context, users domain.UserRepository, 
 	return user, nil
 }
 
-func (s *Service) issueSession(user *domain.User) (*Session, error) {
+func (s *Service) issueSession(ctx context.Context, user *domain.User) (*Session, error) {
+	return s.issueSessionIn(ctx, user, "")
+}
+
+// issueSessionIn issues a session whose refresh token joins family (a new sign-in when empty), and records it.
+func (s *Service) issueSessionIn(ctx context.Context, user *domain.User, family string) (*Session, error) {
 	access, err := s.cfg.Tokens.IssueAccessToken(user.ID, user.Roles)
 	if err != nil {
 		return nil, err
@@ -297,6 +379,18 @@ func (s *Service) issueSession(user *domain.User) (*Session, error) {
 	refresh, err := s.cfg.Tokens.IssueRefreshToken(user.ID)
 	if err != nil {
 		return nil, err
+	}
+	if insp, ok := s.cfg.Tokens.(domain.RefreshInspector); ok && s.cfg.Sessions != nil {
+		claims, err := insp.InspectRefreshToken(refresh)
+		if err != nil {
+			return nil, err
+		}
+		if family == "" {
+			family = claims.ID
+		}
+		if err := s.cfg.Sessions.Register(ctx, domain.RefreshSession{ID: claims.ID, FamilyID: family, UserID: user.ID, ExpiresAt: claims.ExpiresAt}, s.cfg.Clock()); err != nil {
+			return nil, err // fail closed: a token the server cannot recognise later must not be handed out
+		}
 	}
 	return &Session{
 		User:         user,

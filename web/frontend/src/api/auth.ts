@@ -1,4 +1,4 @@
-import { http, tokens } from '@/api/client'
+import { API_BASE, http, tokens } from '@/api/client'
 import { forgetGoogleSelection } from '@/lib/google'
 import { arr, obj, read, str, strOrNull } from '@/api/json'
 import type { Session, User } from '@/types'
@@ -101,10 +101,21 @@ export const authApi = {
   },
 
   /**
-   * Signs out on this device. The backend issues stateless refresh tokens and
-   * has no revocation endpoint, so this clears the stored tokens only.
+   * Signs out on this device: the server ends this sign-in (its refresh token stops working), then the stored tokens
+   * are cleared. The request is fire-and-forget: a failure never keeps the person signed in on this device.
    */
   signOut() {
+    const refreshToken = tokens.refresh()
+    if (refreshToken) {
+      try {
+        void fetch(`${API_BASE}/auth/logout`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+          keepalive: true,
+        }).catch(() => undefined)
+      } catch { /* offline: the local sign-out still happens */ }
+    }
     tokens.clear()
     forgetGoogleSelection()
   },

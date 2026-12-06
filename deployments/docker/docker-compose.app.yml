@@ -103,6 +103,8 @@ services:
       OTP_CODE_SECRET: ${OTP_CODE_SECRET:?OTP_CODE_SECRET is required (32+ random chars, different from JWT_SECRET)}
       # Sign in with Google: the public OAuth client id (Google Cloud Console). Empty: the Google button is hidden.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # Refresh tokens issued before sessions were kept are accepted once; set to false 30 days after that release.
+      AUTH_ALLOW_LEGACY_REFRESH: ${AUTH_ALLOW_LEGACY_REFRESH:-true}
       WHATSAPP_API_BASE_URL: ${WHATSAPP_API_BASE_URL:-https://graph.facebook.com/v20.0}
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
       WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
@@ -225,6 +227,16 @@ services:
     command: ["/app/bin/api-gateway"]
     environment:
       GATEWAY_PORT: ":8080"
+      # How many proxies of ours sit in front of this gateway (1 behind the host's nginx). This service does NOT take
+      # the shared environment above, so it must be passed here: without it every visitor looks like the proxy's
+      # address, and the per-address rate limits below would throttle everyone together.
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-0}
+      # Edge rate limits per address and minute (0 turns a class off); defaults are in internal/gateway/ratelimit.go.
+      RATE_LIMIT_AUTH: ${RATE_LIMIT_AUTH:-}
+      RATE_LIMIT_UPLOAD: ${RATE_LIMIT_UPLOAD:-}
+      RATE_LIMIT_WRITE: ${RATE_LIMIT_WRITE:-}
+      RATE_LIMIT_PUBLIC: ${RATE_LIMIT_PUBLIC:-}
+      RATE_LIMIT_OTHER: ${RATE_LIMIT_OTHER:-}
       # Bearer token for GET /metrics on this internet-facing gateway (unset = not served).
       METRICS_TOKEN: ${METRICS_TOKEN:-}
       # Content-Security-Policy: report-only (default: reports go to /csp-report and the logs), enforce, or off.
