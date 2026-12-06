@@ -18,6 +18,9 @@ type fakeParcels struct {
 	did       []string
 	reported  [][2]float64
 	rightCode string
+	zones     []*domain.DeliveryZone
+	attached  []delivery.PlaceInput
+	refuse    bool
 }
 
 func (f *fakeParcels) ActiveForBuyer(context.Context, string) (*delivery.Detail, string, error) {
@@ -25,6 +28,16 @@ func (f *fakeParcels) ActiveForBuyer(context.Context, string) (*delivery.Detail,
 		return nil, "", domain.ErrDeliveryNotFound
 	}
 	return f.buyerOf, "https://trezutil.test/suivi/abc", nil
+}
+func (f *fakeParcels) Options(context.Context, string) (*delivery.Options, error) {
+	return &delivery.Options{Offers: len(f.zones) > 0, Zones: f.zones}, nil
+}
+func (f *fakeParcels) Attach(_ context.Context, _, orderID string, in delivery.PlaceInput) (*domain.Order, *domain.Delivery, error) {
+	if f.refuse {
+		return nil, nil, domain.ErrInvalidDelivery
+	}
+	f.attached = append(f.attached, in)
+	return &domain.Order{ID: orderID, TotalAmount: domain.NewMoney(4000+500, "USD")}, &domain.Delivery{ID: "d1"}, nil
 }
 func (f *fakeParcels) MyCourier(context.Context, string) (*domain.Courier, error) {
 	if f.courier == nil {
@@ -165,5 +178,94 @@ func TestOnlyCouriersHaveCourierCommandsAndMissedNeedsAReason(t *testing.T) {
 	}
 	if r := say(LocationPrefix + "-4.3 15.3"); r == nil || len(desk.reported) != 1 {
 		t.Fatalf("a courier's location: %v %v", r, desk.reported)
+	}
+}
+
+func newShippingTalk(t *testing.T, desk *fakeParcels) (*ConversationProcessor, *domain.ConversationContext, func(string) *domain.ConversationResponse) {
+	t.Helper()
+	p := NewConversationProcessor(ProcessorConfig{}).WithDeliveries(desk)
+	cx := &domain.ConversationContext{Language: "fr"}
+	ctx := context.WithValue(context.Background(), channelKey{}, domain.ChannelWhatsApp)
+	conv := &domain.Conversation{ID: "c1", Channel: domain.ChannelWhatsApp}
+	return p, cx, func(text string) *domain.ConversationResponse {
+		result, handled := p.deliveryChat(ctx, conv, cx, &ProcessRequest{MessageText: text, Channel: domain.ChannelWhatsApp, Actor: domain.NewCommerceActor("user-1", domain.ActorTypeCustomer)})
+		if !handled {
+			return nil
+		}
+		return result.Response
+	}
+}
+
+func TestShippingIsChosenBeforeThePayment(t *testing.T) {
+	gombe, _ := domain.NewDeliveryZone(nil, "Gombe", 500, "USD", 1, time.Now())
+	limete, _ := domain.NewDeliveryZone(nil, "Limete", 700, "USD", 2, time.Now())
+	desk := &fakeParcels{zones: []*domain.DeliveryZone{gombe, limete}}
+	p, cx, say := newShippingTalk(t, desk)
+	ctx := context.WithValue(context.Background(), channelKey{}, domain.ChannelWhatsApp)
+
+	resp := domain.NewConversationResponse("Commande créée.", "fr")
+	if !p.startShipping(ctx, cx, resp, "order-1", "org-1", domain.NewMoney(4000, "USD")) || cx.Shipping == nil {
+		t.Fatal("the seller delivers: the way of receiving is asked first")
+	}
+	if !strings.Contains(resp.Text, "Comment voulez-vous le recevoir") {
+		t.Errorf("question: %q", resp.Text)
+	}
+
+	r := say("Livraison")
+	if r == nil || !strings.Contains(r.Text, "1. Gombe — 5 USD") || !strings.Contains(r.Text, "2. Limete") {
+		t.Fatalf("zones: %v", r)
+	}
+	if r := say("2"); r == nil || !strings.Contains(r.Text, "Limete : livraison 7 USD") || !strings.Contains(r.Text, "repère") {
+		t.Fatalf("a zone by number: %v", r)
+	}
+	if r := say("rue 1"); r == nil || !strings.Contains(r.Text, "adresse complète") {
+		t.Fatalf("a too short address: %v", r)
+	}
+	r = say("Avenue du Commerce 12, près de la pharmacie")
+	if r == nil || !strings.Contains(r.Text, "Total avec la livraison : 47 USD") || len(desk.attached) != 0 {
+		t.Fatalf("nothing is added before the yes: %v %v", r, desk.attached)
+	}
+	if r := say("Changer l’adresse"); r == nil || !strings.Contains(r.Text, "nouvelle adresse") {
+		t.Fatalf("change: %v", r)
+	}
+	say("Avenue de la Paix 3, face à l’école")
+	r = say("Oui")
+	if r == nil || !strings.Contains(r.Text, "Livraison ajoutée") || len(desk.attached) != 1 || desk.attached[0].ZoneID != limete.ID || !strings.Contains(desk.attached[0].Address, "Paix") {
+		t.Fatalf("confirmed: %v %v", r, desk.attached)
+	}
+	if cx.Shipping != nil {
+		t.Error("the question is over")
+	}
+}
+
+func TestPickupAndAbandonKeepTheOrder(t *testing.T) {
+	gombe, _ := domain.NewDeliveryZone(nil, "Gombe", 500, "USD", 1, time.Now())
+	desk := &fakeParcels{zones: []*domain.DeliveryZone{gombe}}
+	p, cx, say := newShippingTalk(t, desk)
+	ctx := context.WithValue(context.Background(), channelKey{}, domain.ChannelWhatsApp)
+	start := func() {
+		p.startShipping(ctx, cx, domain.NewConversationResponse("ok", "fr"), "order-1", "org-1", domain.NewMoney(4000, "USD"))
+	}
+	start()
+	if r := say("Retrait chez le vendeur"); r == nil || !strings.Contains(r.Text, "sans frais de livraison") || cx.Shipping != nil || len(desk.attached) != 0 {
+		t.Fatalf("pick-up: %v", r)
+	}
+	start()
+	if r := say("plus tard"); r == nil || !strings.Contains(r.Text, "commande est gardée") || cx.Shipping != nil {
+		t.Fatalf("later: %v", r)
+	}
+	// A seller that does not deliver is not asked.
+	desk.zones = nil
+	if p.startShipping(ctx, cx, domain.NewConversationResponse("ok", "fr"), "order-2", "org-1", domain.NewMoney(4000, "USD")) {
+		t.Error("no delivery offered: no question")
+	}
+	// An order the engine refuses is not lost: the buyer may retry or pick up.
+	desk.zones, desk.refuse = []*domain.DeliveryZone{gombe}, true
+	start()
+	say("livraison")
+	say("Gombe")
+	say("Avenue du Commerce 12, près de la pharmacie")
+	if r := say("oui"); r == nil || !strings.Contains(r.Text, "pas pu ajouter la livraison") || cx.Shipping == nil {
+		t.Fatalf("a refused delivery: %v", r)
 	}
 }

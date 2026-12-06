@@ -376,6 +376,27 @@ func (u *OrderUseCases) FulfilOrder(ctx context.Context, actorID string, orderID
 		func(o *domain.Order, now int64) error { return o.Fulfil(now) }, nil)
 }
 
+// AddExtraLines adds lines that are not listings (the delivery fee) to the buyer's own order while it is not paid.
+func (u *OrderUseCases) AddExtraLines(ctx context.Context, actorID, orderID string, items []*domain.OrderItem) (*domain.Order, error) {
+	order, err := u.orderRepo.FindByID(ctx, orderID)
+	if err != nil {
+		return nil, domain.ErrOrderNotFound
+	}
+	if actorID == "" || order.CustomerID != actorID {
+		return nil, domain.ErrInsufficientPermissions
+	}
+	if err := order.AddExtraItems(items, time.Now().Unix()); err != nil {
+		return nil, errOrderState("%v", err)
+	}
+	if err := u.orderRepo.Update(ctx, order); err != nil {
+		if errors.Is(err, domain.ErrOptimisticLock) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("failed to update order: %w", err)
+	}
+	return order, nil
+}
+
 // FulfilDelivered marks an order delivered once its delivery was confirmed with the buyer's handover code. The
 // caller has verified the code; the courier who handed the goods over is not a member of the seller.
 func (u *OrderUseCases) FulfilDelivered(ctx context.Context, orderID string) (*domain.Order, error) {

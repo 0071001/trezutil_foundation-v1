@@ -25,6 +25,8 @@ type OrderFlow interface {
 	MarkReady(ctx context.Context, actorID, orderID string) error
 	// Delivered marks the order fulfilled once the buyer's code was verified.
 	Delivered(ctx context.Context, orderID string) error
+	// AddLines adds the delivery fee to the buyer's order while it is not paid, and returns it priced again.
+	AddLines(ctx context.Context, buyerID, orderID string, items []*domain.OrderItem) (*domain.Order, error)
 }
 
 // Members says who may act for a seller organization (owner, admin, manager, sales, or platform staff).
@@ -148,6 +150,36 @@ type PlaceInput struct {
 	ReceiverName  string `json:"receiver_name"`
 	ReceiverPhone string `json:"receiver_phone"`
 	Note          string `json:"note"`
+}
+
+// Attach adds a delivery to an order the buyer already placed and has not paid: the fee becomes a line of the order,
+// which is returned priced again. It is how the chat asks for the delivery after the goods were chosen.
+func (s *Service) Attach(ctx context.Context, buyerID, orderID string, in PlaceInput) (*domain.Order, *domain.Delivery, error) {
+	order, err := s.orders.Order(ctx, orderID)
+	if err != nil {
+		return nil, nil, domain.ErrDeliveryNotFound
+	}
+	if order.CustomerID != buyerID {
+		return nil, nil, domain.ErrDeliveryNotFound
+	}
+	if existing, err := s.repo.FindDeliveryByOrder(ctx, orderID); err == nil {
+		return order, existing, nil // already attached: the same answer
+	}
+	lines, err := s.FeeLine(in.ZoneID)(ctx, order.OrganizationID, order.Currency)
+	if err != nil {
+		return nil, nil, err
+	}
+	d, err := s.Place(ctx, buyerID, order, in)
+	if err != nil {
+		return nil, nil, err
+	}
+	priced, err := s.orders.AddLines(ctx, buyerID, orderID, lines)
+	if err != nil {
+		// Without the fee in the order there is nothing to deliver: the delivery is withdrawn.
+		_ = s.repo.DeleteUnpaid(ctx, d.ID)
+		return nil, nil, err
+	}
+	return priced, d, nil
 }
 
 // ---------------------------------------------------------------- reading

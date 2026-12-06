@@ -53,6 +53,10 @@ func (f orderFlow) MarkReady(ctx context.Context, actorID, orderID string) error
 	return err
 }
 
+func (f orderFlow) AddLines(ctx context.Context, buyerID, orderID string, items []*domain.OrderItem) (*domain.Order, error) {
+	return f.uc.AddExtraLines(ctx, buyerID, orderID, items)
+}
+
 func (f orderFlow) Delivered(ctx context.Context, orderID string) error {
 	_, err := f.uc.FulfilDelivered(ctx, orderID)
 	return err

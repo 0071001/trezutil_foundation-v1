@@ -252,6 +252,33 @@ func NewOrder(organizationID, sellerID, customerID, storeID string, items []*Ord
 	return order
 }
 
+// AddExtraItems adds lines that are not listings (the delivery fee) to an order not paid yet, and prices it again.
+// A paid order never changes its total: the payment equals it.
+func (o *Order) AddExtraItems(items []*OrderItem, now int64) error {
+	if o.Status != OrderStatusDraft && o.Status != OrderStatusPendingPayment {
+		return fmt.Errorf("cannot change the lines of an order in status %s", o.Status)
+	}
+	for _, it := range items {
+		if err := it.Validate(); err != nil {
+			return err
+		}
+		if it.UnitPrice.Currency != o.Currency {
+			return fmt.Errorf("the line is priced in %s, the order in %s", it.UnitPrice.Currency, o.Currency)
+		}
+		it.OrderID = o.ID
+	}
+	o.Items = append(o.Items, items...)
+	o.recalculateTotal()
+	snapshot := make([]OrderItem, 0, len(o.Items))
+	for _, it := range o.Items {
+		snapshot = append(snapshot, *it)
+	}
+	o.PricingSnapshot = NewPricingSnapshot(snapshot, NewMoney(0, o.Currency), NewMoney(0, o.Currency), now)
+	o.UpdatedAt = now
+	o.Version++
+	return nil
+}
+
 // recalculateTotal recalculates the order total from items.
 func (o *Order) recalculateTotal() {
 	var total int64

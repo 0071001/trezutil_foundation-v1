@@ -20,6 +20,8 @@ import (
 // DeliveryDesk is the delivery engine as the chat uses it.
 type DeliveryDesk interface {
 	ActiveForBuyer(ctx context.Context, buyerID string) (*delivery.Detail, string, error)
+	Options(ctx context.Context, organizationID string) (*delivery.Options, error)
+	Attach(ctx context.Context, buyerID, orderID string, in delivery.PlaceInput) (*domain.Order, *domain.Delivery, error)
 	MyCourier(ctx context.Context, userID string) (*domain.Courier, error)
 	SetOnline(ctx context.Context, userID string, online bool) (*domain.Courier, error)
 	Board(ctx context.Context, userID string) ([]delivery.BoardItem, error)
@@ -84,6 +86,13 @@ func (p *ConversationProcessor) deliveryChat(ctx context.Context, conv *domain.C
 
 	if m := locationTextRe.FindStringSubmatch(text); m != nil {
 		return answer(p.deliveryLocation(ctx, cx, userID, m[1], m[2]))
+	}
+
+	// The delivery of an order being placed.
+	if cx.Shipping != nil {
+		if result, ok := p.shippingStep(ctx, conv, cx, req, text); ok {
+			return answer(result)
+		}
 	}
 
 	// The buyer, asking after the parcel.

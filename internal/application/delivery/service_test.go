@@ -127,6 +127,12 @@ func (f *fakeRepo) CreateDelivery(_ context.Context, d *domain.Delivery) error {
 	f.deliveries[d.ID] = &cp
 	return nil
 }
+func (f *fakeRepo) DeleteUnpaid(_ context.Context, id string) error {
+	if d := f.deliveries[id]; d != nil && d.Status == domain.ParcelPlaced {
+		delete(f.deliveries, id)
+	}
+	return nil
+}
 func (f *fakeRepo) FindDelivery(_ context.Context, id string) (*domain.Delivery, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -358,6 +364,16 @@ func (f *fakeFlow) MarkReady(context.Context, string, string) error {
 	f.ready++
 	f.order.Status = domain.OrderStatusReadyForFulfillment
 	return nil
+}
+func (f *fakeFlow) AddLines(_ context.Context, _, _ string, items []*domain.OrderItem) (*domain.Order, error) {
+	if f.order.Status != domain.OrderStatusPendingPayment {
+		return nil, errors.New("order not open")
+	}
+	f.order.Items = append(f.order.Items, items...)
+	for _, it := range items {
+		f.order.TotalAmount.AmountMinor += it.TotalPrice.AmountMinor
+	}
+	return f.order, nil
 }
 func (f *fakeFlow) Delivered(context.Context, string) error {
 	f.delivered++
@@ -895,5 +911,38 @@ func TestWhatsAppNoticesTellBuyersAndAlertCouriersOnce(t *testing.T) {
 	}
 	if next, _ := r.svc.PendingNotices(ctx); len(next) != 1 || !strings.Contains(next[0].Text, "en route") {
 		t.Fatalf("each step is announced once: %+v", next)
+	}
+}
+
+func TestAttachAddsTheFeeToAnUnpaidOrderOnce(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	r.order.Status = domain.OrderStatusPendingPayment
+	r.order.Currency = "USD"
+	in := PlaceInput{ZoneID: r.zone.ID, Address: "Avenue du Commerce 12, près de la pharmacie", ReceiverName: "Awa", ReceiverPhone: "+243810000001"}
+	order, d, err := r.svc.Attach(ctx, "buyer", r.order.ID, in)
+	if err != nil || d == nil || order.TotalAmount.AmountMinor != 500 || len(order.Items) != 1 || !domain.IsDeliveryLine(order.Items[0].ListingID) {
+		t.Fatalf("%+v %+v %v", order, d, err)
+	}
+	// Asking again changes nothing.
+	again, d2, err := r.svc.Attach(ctx, "buyer", r.order.ID, in)
+	if err != nil || d2.ID != d.ID || again.TotalAmount.AmountMinor != 500 {
+		t.Fatalf("the fee must not be added twice: %+v %v", again, err)
+	}
+	if _, _, err := r.svc.Attach(ctx, "stranger", r.order.ID, in); !errors.Is(err, domain.ErrDeliveryNotFound) {
+		t.Errorf("someone else's order: %v", err)
+	}
+}
+
+func TestAttachWithdrawsTheDeliveryWhenTheOrderRefusesTheFee(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	r.order.Status = domain.OrderStatusPaid // too late: the total is fixed
+	in := PlaceInput{ZoneID: r.zone.ID, Address: "Avenue du Commerce 12, près de la pharmacie", ReceiverName: "Awa", ReceiverPhone: "+243810000001"}
+	if _, _, err := r.svc.Attach(ctx, "buyer", r.order.ID, in); err == nil {
+		t.Fatal("a paid order took a fee")
+	}
+	if _, err := r.repo.FindDeliveryByOrder(ctx, r.order.ID); !errors.Is(err, domain.ErrDeliveryNotFound) {
+		t.Errorf("a delivery was left without its fee: %v", err)
 	}
 }

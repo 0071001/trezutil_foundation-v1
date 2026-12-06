@@ -309,6 +309,8 @@ type DeliveryRepository interface {
 	ListCouriersOfOrganization(ctx context.Context, orgID string) ([]*Courier, error)
 
 	CreateDelivery(ctx context.Context, d *Delivery) error
+	// DeleteUnpaid removes a delivery still in PLACED (an order that did not take it).
+	DeleteUnpaid(ctx context.Context, id string) error
 	FindDelivery(ctx context.Context, id string) (*Delivery, error)
 	FindDeliveryByOrder(ctx context.Context, orderID string) (*Delivery, error)
 	ListForOrganization(ctx context.Context, orgID string, statuses []DeliveryStatus, limit int) ([]*Delivery, error)

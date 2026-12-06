@@ -143,6 +143,10 @@ func (p *ConversationProcessor) offerPayment(ctx context.Context, conv *domain.C
 	orderID, _ := data["order_id"].(string)
 	orgID, _ := data["organization_id"].(string)
 	total, _ := data["total"].(domain.Money)
+	// When the seller delivers, the way the goods reach the buyer is chosen first; the payment is offered after.
+	if p.startShipping(ctx, cx, resp, orderID, orgID, total) {
+		return
+	}
 	p.proposePayment(ctx, conv, cx, resp, orderID, orgID, total)
 }
 
