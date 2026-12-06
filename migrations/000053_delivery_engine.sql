@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS deliveries (
     courier_payout    BIGINT NOT NULL DEFAULT 0,
     handover_attempts INTEGER NOT NULL DEFAULT 0,
     failure_reason    VARCHAR(300) NOT NULL DEFAULT '',
+    notified_status   VARCHAR(20) NOT NULL DEFAULT '',   -- the last status the buyer was told about on WhatsApp
+    board_alerted_at  TIMESTAMP WITH TIME ZONE,          -- couriers were alerted of this request on WhatsApp
     version           BIGINT NOT NULL DEFAULT 1,
     created_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     updated_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()

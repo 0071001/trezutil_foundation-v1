@@ -3,6 +3,7 @@ package delivery
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -20,6 +21,8 @@ type fakeRepo struct {
 	deliveries map[string]*domain.Delivery
 	events     []*domain.DeliveryEvent
 	positions  map[string]domain.DeliveryPosition
+	notified   map[string]domain.DeliveryStatus
+	alerted    map[string]bool
 }
 
 func newFakeRepo() *fakeRepo {
@@ -234,6 +237,61 @@ func (f *fakeRepo) NoteHandoverAttempt(_ context.Context, id string) (int, error
 	defer f.mu.Unlock()
 	f.deliveries[id].HandoverAttempts++
 	return f.deliveries[id].HandoverAttempts, nil
+}
+func (f *fakeRepo) PendingBuyerNotices(context.Context, int) ([]*domain.Delivery, error) {
+	var out []*domain.Delivery
+	for _, d := range f.deliveries {
+		switch d.Status {
+		case domain.ParcelAssigned, domain.ParcelInTransit, domain.ParcelDelivered, domain.ParcelFailed, domain.ParcelCancelled:
+			if f.notified[d.ID] != d.Status {
+				cp := *d
+				out = append(out, &cp)
+			}
+		}
+	}
+	return out, nil
+}
+func (f *fakeRepo) MarkBuyerNotified(_ context.Context, id string, s domain.DeliveryStatus) error {
+	if f.notified == nil {
+		f.notified = map[string]domain.DeliveryStatus{}
+	}
+	f.notified[id] = s
+	return nil
+}
+func (f *fakeRepo) PendingBoardAlerts(context.Context, int) ([]*domain.Delivery, error) {
+	var out []*domain.Delivery
+	for _, d := range f.deliveries {
+		if d.Status == domain.ParcelSeekingCourier && !f.alerted[d.ID] {
+			cp := *d
+			out = append(out, &cp)
+		}
+	}
+	return out, nil
+}
+func (f *fakeRepo) MarkBoardAlerted(_ context.Context, id string) error {
+	if f.alerted == nil {
+		f.alerted = map[string]bool{}
+	}
+	f.alerted[id] = true
+	return nil
+}
+func (f *fakeRepo) OnlineCouriersFor(_ context.Context, zone string, _ int) ([]*domain.Courier, error) {
+	var out []*domain.Courier
+	for _, c := range f.couriers {
+		if c.Online && c.Approved && c.Serves(zone) {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+func (f *fakeRepo) ActiveForBuyer(_ context.Context, buyer string) (*domain.Delivery, error) {
+	for _, d := range f.deliveries {
+		if d.BuyerID == buyer && d.Status != domain.ParcelDelivered && d.Status != domain.ParcelCancelled {
+			cp := *d
+			return &cp, nil
+		}
+	}
+	return nil, domain.ErrDeliveryNotFound
 }
 func (f *fakeRepo) SavePosition(_ context.Context, p domain.DeliveryPosition) error {
 	f.mu.Lock()
@@ -790,5 +848,52 @@ func TestTrackingLinksNeedNoSignInAndDieWithTheDelivery(t *testing.T) {
 	}
 	if _, err := r.svc.LiveByToken(ctx, buyerLink); !errors.Is(err, domain.ErrDeliveryNotFound) {
 		t.Errorf("a link must die with the delivery: %v", err)
+	}
+}
+
+func TestWhatsAppNoticesTellBuyersAndAlertCouriersOnce(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	r.svc.WithWhatsApp(func(_ context.Context, user string) string { return "+243800000" + user }, "https://trezutil.test")
+	d := r.place()
+	r.readyToShip(d)
+	r.approvedCourier("courier-1")
+	if _, err := r.svc.AskCourier(ctx, "seller", d.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	pending, err := r.svc.PendingNotices(ctx)
+	if err != nil || len(pending) != 1 || pending[0].Kind != "board" || pending[0].Phone != "+243810000002" {
+		t.Fatalf("the online courier of the zone is alerted: %+v %v", pending, err)
+	}
+	if !strings.Contains(pending[0].Text, "Gombe") || !strings.Contains(pending[0].Text, "4.50 USD") {
+		t.Errorf("alert: %q", pending[0].Text)
+	}
+	if err := r.svc.NoticeSent(ctx, pending[0]); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := r.svc.PendingNotices(ctx); len(again) != 0 {
+		t.Errorf("an alert is sent once: %+v", again)
+	}
+
+	if _, err := r.svc.Claim(ctx, "courier-1", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	pending, _ = r.svc.PendingNotices(ctx)
+	if len(pending) != 1 || pending[0].Kind != "buyer" || pending[0].Phone != "+243800000buyer" {
+		t.Fatalf("the buyer is told: %+v", pending)
+	}
+	code := domain.HandoverCode(secret, d.ID)
+	for _, want := range []string{"Joël", "Code de remise : " + code, "https://trezutil.test/suivi/" + d.ID + ".b."} {
+		if !strings.Contains(pending[0].Text, want) {
+			t.Errorf("notice lacks %q: %q", want, pending[0].Text)
+		}
+	}
+	_ = r.svc.NoticeSent(ctx, pending[0])
+	if _, err := r.svc.PickUp(ctx, "courier-1", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if next, _ := r.svc.PendingNotices(ctx); len(next) != 1 || !strings.Contains(next[0].Text, "en route") {
+		t.Fatalf("each step is announced once: %+v", next)
 	}
 }

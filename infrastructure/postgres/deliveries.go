@@ -350,6 +350,9 @@ func (s *DeliveryStore) Move(ctx context.Context, id string, from, to domain.Del
 	if set.ClearCourier {
 		sets = append(sets, "courier_id=NULL", "courier_payout=0", "carrier=''")
 	}
+	if to == domain.ParcelSeekingCourier {
+		sets = append(sets, "board_alerted_at=NULL") // a request put back on the board is announced again
+	}
 	res, err := s.db.ExecContext(ctx, `UPDATE deliveries SET `+strings.Join(sets, ", ")+` WHERE id=$1 AND status=$2`, args...)
 	if err != nil {
 		return false, fmt.Errorf("move delivery: %w", err)
@@ -403,6 +406,59 @@ func (s *DeliveryStore) NoteHandoverAttempt(ctx context.Context, id string) (int
 		return 0, domain.ErrDeliveryNotFound
 	}
 	return n, err
+}
+
+func (s *DeliveryStore) PendingBuyerNotices(ctx context.Context, limit int) ([]*domain.Delivery, error) {
+	return s.many(ctx, `status IN ('ASSIGNED','IN_TRANSIT','DELIVERED','FAILED','CANCELLED') AND notified_status <> status AND updated_at > NOW() - INTERVAL '24 hours'`, limit)
+}
+
+func (s *DeliveryStore) MarkBuyerNotified(ctx context.Context, id string, status domain.DeliveryStatus) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE deliveries SET notified_status=$2 WHERE id=$1`, id, string(status)); err != nil {
+		return fmt.Errorf("mark delivery notified: %w", err)
+	}
+	return nil
+}
+
+func (s *DeliveryStore) PendingBoardAlerts(ctx context.Context, limit int) ([]*domain.Delivery, error) {
+	return s.many(ctx, `status='SEEKING_COURIER' AND board_alerted_at IS NULL`, limit)
+}
+
+func (s *DeliveryStore) MarkBoardAlerted(ctx context.Context, id string) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE deliveries SET board_alerted_at=NOW() WHERE id=$1`, id); err != nil {
+		return fmt.Errorf("mark board alerted: %w", err)
+	}
+	return nil
+}
+
+func (s *DeliveryStore) OnlineCouriersFor(ctx context.Context, zoneID string, limit int) ([]*domain.Courier, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`SELECT `+courierColumns+` FROM couriers WHERE online AND approved AND $1 = ANY(zone_ids) ORDER BY deliveries_done DESC LIMIT %d`, limit), zoneID)
+	if err != nil {
+		return nil, fmt.Errorf("list online couriers: %w", err)
+	}
+	defer rows.Close()
+	var out []*domain.Courier
+	for rows.Next() {
+		c, err := scanCourier(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (s *DeliveryStore) ActiveForBuyer(ctx context.Context, buyerID string) (*domain.Delivery, error) {
+	list, err := s.many(ctx, `buyer_id=$1 AND status NOT IN ('DELIVERED','CANCELLED')`, 1, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	if len(list) == 0 {
+		return nil, domain.ErrDeliveryNotFound
+	}
+	return list[0], nil
 }
 
 func (s *DeliveryStore) SavePosition(ctx context.Context, p domain.DeliveryPosition) error {

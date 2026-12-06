@@ -41,6 +41,8 @@ type Service struct {
 	secret     []byte
 	commission int
 	now        func() time.Time
+	phones     func(ctx context.Context, userID string) string
+	portal     string
 }
 
 // New creates the service. The secret derives handover codes and must be at least 16 bytes; commissionBps is the

@@ -249,3 +249,96 @@ func TestDelivery_StoreRules(t *testing.T) {
 		t.Fatalf("buyer list: %d", len(list))
 	}
 }
+
+// The WhatsApp bookkeeping: what the buyer was told, what couriers were alerted of, who is online in a zone.
+func TestDelivery_NoticesBookkeeping(t *testing.T) {
+	tdb := NewTestDB(t)
+	defer tdb.Close()
+	ctx := context.Background()
+	store := postgres.NewDeliveryStore(tdb.DB)
+	now := time.Now().UTC()
+
+	zone, _ := domain.NewDeliveryZone(nil, "Gombe", 500, "USD", 1, now)
+	other, _ := domain.NewDeliveryZone(nil, "Limete", 700, "USD", 2, now)
+	for _, z := range []*domain.DeliveryZone{zone, other} {
+		if err := store.CreateZone(ctx, z); err != nil {
+			t.Fatal(err)
+		}
+	}
+	online, _ := domain.NewCourier("u1", "Joël", "+243810000001", domain.VehicleMotorbike, []string{zone.ID}, now)
+	online.Approved, online.Online = true, true
+	elsewhere, _ := domain.NewCourier("u2", "Awa", "+243810000002", domain.VehicleMotorbike, []string{other.ID}, now)
+	elsewhere.Approved, elsewhere.Online = true, true
+	offline, _ := domain.NewCourier("u3", "Paul", "+243810000003", domain.VehicleMotorbike, []string{zone.ID}, now)
+	offline.Approved = true
+	unapproved, _ := domain.NewCourier("u4", "Eve", "+243810000004", domain.VehicleMotorbike, []string{zone.ID}, now)
+	unapproved.Online = true
+	for _, c := range []*domain.Courier{online, elsewhere, offline, unapproved} {
+		if err := store.CreateCourier(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _ := store.OnlineCouriersFor(ctx, zone.ID, 10); len(got) != 1 || got[0].ID != online.ID {
+		t.Fatalf("only an approved, online courier of the zone is alerted: %v", got)
+	}
+
+	d, _ := domain.NewDelivery(domain.NewDeliveryInput{OrderID: "o1", OrganizationID: "org", BuyerID: "buyer", Zone: zone,
+		Address: "Avenue 12, près de la pharmacie", ReceiverName: "Awa", ReceiverPhone: "+243810000009"}, now)
+	if err := store.CreateDelivery(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := store.ActiveForBuyer(ctx, "buyer"); got == nil || got.ID != d.ID {
+		t.Fatalf("active: %v", got)
+	}
+	if _, err := store.ActiveForBuyer(ctx, "nobody"); !errors.Is(err, domain.ErrDeliveryNotFound) {
+		t.Fatalf("nobody: %v", err)
+	}
+	move := func(from, to domain.DeliveryStatus) {
+		if ok, err := store.Move(ctx, d.ID, from, to, domain.DeliveryChange{}, now); err != nil || !ok {
+			t.Fatalf("%s -> %s: %v %v", from, to, ok, err)
+		}
+	}
+	move(domain.ParcelPlaced, domain.ParcelPreparing)
+	move(domain.ParcelPreparing, domain.ParcelReady)
+	if got, _ := store.PendingBuyerNotices(ctx, 10); len(got) != 0 {
+		t.Fatalf("nothing to tell before a courier: %v", got)
+	}
+	move(domain.ParcelReady, domain.ParcelSeekingCourier)
+	if got, _ := store.PendingBoardAlerts(ctx, 10); len(got) != 1 {
+		t.Fatalf("a request on the board is announced: %v", got)
+	}
+	if err := store.MarkBoardAlerted(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := store.PendingBoardAlerts(ctx, 10); len(got) != 0 {
+		t.Fatalf("announced once: %v", got)
+	}
+	// Back on the board after a release: announced again.
+	ok, err := store.Claim(ctx, d.ID, online.ID, 450, domain.MaxCourierOpen, now)
+	if err != nil || !ok {
+		t.Fatalf("claim: %v %v", ok, err)
+	}
+	if got, _ := store.PendingBuyerNotices(ctx, 10); len(got) != 1 || got[0].Status != domain.ParcelAssigned {
+		t.Fatalf("the buyer is told of the courier: %v", got)
+	}
+	if err := store.MarkBuyerNotified(ctx, d.ID, domain.ParcelAssigned); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := store.PendingBuyerNotices(ctx, 10); len(got) != 0 {
+		t.Fatalf("told once: %v", got)
+	}
+	move(domain.ParcelAssigned, domain.ParcelInTransit)
+	if got, _ := store.PendingBuyerNotices(ctx, 10); len(got) != 1 || got[0].Status != domain.ParcelInTransit {
+		t.Fatalf("each step is a new notice: %v", got)
+	}
+	if ok, _ := store.Move(ctx, d.ID, domain.ParcelInTransit, domain.ParcelFailed, domain.DeliveryChange{}, now); !ok {
+		t.Fatal("failed")
+	}
+	if ok, _ := store.Move(ctx, d.ID, domain.ParcelFailed, domain.ParcelReady, domain.DeliveryChange{ClearCourier: true}, now); !ok {
+		t.Fatal("retry")
+	}
+	move(domain.ParcelReady, domain.ParcelSeekingCourier)
+	if got, _ := store.PendingBoardAlerts(ctx, 10); len(got) != 1 {
+		t.Fatalf("back on the board: announced again: %v", got)
+	}
+}

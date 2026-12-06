@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/trezutil/trezutil/internal/application/availability"
 	"github.com/trezutil/trezutil/internal/application/commerce"
 	"github.com/trezutil/trezutil/internal/application/conversation"
+	"github.com/trezutil/trezutil/internal/application/delivery"
 	"github.com/trezutil/trezutil/internal/application/exchangerate"
 	"github.com/trezutil/trezutil/internal/application/hotel"
 	"github.com/trezutil/trezutil/internal/application/identity"
@@ -280,6 +282,34 @@ func main() {
 	// The same engine from WhatsApp, where the buyer is also told when suppliers answer.
 	processor.WithNegotiations(negotiations, listingRepo)
 	waBridge.WithNegotiations(negotiations, postgres.NewNegotiationNoticeStore(db))
+	// Parcels on WhatsApp: the buyer follows them, couriers take and carry them, both are told as they move. The same
+	// engine and the same secret as the commerce service; without the secret there are no deliveries to follow.
+	if secret := common.Getenv("HANDOVER_CODE_SECRET", ""); len(secret) >= 16 {
+		commission := -1
+		if v := common.Getenv("DELIVERY_COMMISSION_BPS", ""); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n >= 0 && n <= 10000 {
+				commission = n
+			}
+		}
+		deliveries, err := delivery.New(postgres.NewDeliveryStore(db), delivery.NewOrderFlow(orderUseCases, postgres.NewOrderRepository(db)),
+			delivery.NewMembers(orgRepo, userRepo), []byte(secret), commission)
+		if err != nil {
+			log.Fatalf("conversation-service: delivery: %v", err)
+		}
+		deliveries.WithWhatsApp(func(ctx context.Context, userID string) string {
+			if u, err := userRepo.FindByID(ctx, userID); err == nil {
+				return u.Phone
+			}
+			return ""
+		}, publicWebURL())
+		processor.WithDeliveries(deliveries)
+		waBridge.WithDeliveries(deliveries)
+		go every(20*time.Second, func(ctx context.Context) {
+			if _, err := waBridge.NotifyDeliveries(ctx); err != nil {
+				logger.Warn().Err(err).Msg("delivery notices failed")
+			}
+		})
+	}
 	// Messages are handled only once everything they can reach is wired.
 	go waWorker.Run(context.Background())
 	if err := waBridge.ResumePaymentWatches(context.Background()); err != nil {

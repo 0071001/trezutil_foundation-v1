@@ -44,6 +44,7 @@ type Bridge struct {
 	// Set by WithNegotiations.
 	negotiations       NegotiationReader
 	negotiationNotices domain.NegotiationNoticeStore
+	deliveryNotices    DeliveryNotices
 	failedNotices      map[string]int
 	limit, warnings    *common.WindowLimiter
 	watchInterval      time.Duration
@@ -177,6 +178,16 @@ func (b *Bridge) handle(
 			}
 			if !claimed {
 				continue // redelivery of an already processed message
+			}
+		}
+
+		// A shared location is a message for the delivery chat: it says where a buyer or a courier is.
+		if msg.Type == domain.MessageTypeLocation && msg.Content != nil {
+			lat, okLat := msg.Content.Data["latitude"].(float64)
+			lng, okLng := msg.Content.Data["longitude"].(float64)
+			if okLat && okLng {
+				msg.Type = domain.MessageTypeText
+				msg.Content.Text = fmt.Sprintf("%s%.6f %.6f", conversation.LocationPrefix, lat, lng)
 			}
 		}
 

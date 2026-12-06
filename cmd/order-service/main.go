@@ -87,8 +87,8 @@ func main() {
 				commission = n
 			}
 		}
-		svc, err := delivery.New(postgres.NewDeliveryStore(db), deliveryOrderFlow{uc: orderUseCases, orders: orderRepo},
-			deliveryMembers{orgs: orgRepo, users: userRepo}, []byte(secret), commission)
+		svc, err := delivery.New(postgres.NewDeliveryStore(db), delivery.NewOrderFlow(orderUseCases, orderRepo),
+			delivery.NewMembers(orgRepo, userRepo), []byte(secret), commission)
 		if err != nil {
 			log.Fatalf("order-service: delivery: %v", err)
 		}

@@ -1,4 +1,4 @@
-package main
+package delivery
 
 import (
 	"context"
@@ -8,19 +8,19 @@ import (
 	"github.com/trezutil/trezutil/internal/domain"
 )
 
-// deliveryOrderFlow drives the order lifecycle for the delivery engine: the seller's delivery steps carry the order
+// orderFlow drives the order lifecycle for the delivery engine: the seller's delivery steps carry the order
 // along, so nobody has to do the same thing twice.
-type deliveryOrderFlow struct {
+type orderFlow struct {
 	uc     *application.OrderUseCases
 	orders domain.OrderRepository
 }
 
-func (f deliveryOrderFlow) Order(ctx context.Context, id string) (*domain.Order, error) {
+func (f orderFlow) Order(ctx context.Context, id string) (*domain.Order, error) {
 	return f.orders.FindByID(ctx, id)
 }
 
 // Prepare takes a paid order to PROCESSING, confirming it first (which consumes the stock).
-func (f deliveryOrderFlow) Prepare(ctx context.Context, actorID, orderID string) error {
+func (f orderFlow) Prepare(ctx context.Context, actorID, orderID string) error {
 	o, err := f.orders.FindByID(ctx, orderID)
 	if err != nil {
 		return err
@@ -41,7 +41,7 @@ func (f deliveryOrderFlow) Prepare(ctx context.Context, actorID, orderID string)
 	return errors.New("the order is not in a state that can be prepared")
 }
 
-func (f deliveryOrderFlow) MarkReady(ctx context.Context, actorID, orderID string) error {
+func (f orderFlow) MarkReady(ctx context.Context, actorID, orderID string) error {
 	o, err := f.orders.FindByID(ctx, orderID)
 	if err != nil {
 		return err
@@ -53,23 +53,23 @@ func (f deliveryOrderFlow) MarkReady(ctx context.Context, actorID, orderID strin
 	return err
 }
 
-func (f deliveryOrderFlow) Delivered(ctx context.Context, orderID string) error {
+func (f orderFlow) Delivered(ctx context.Context, orderID string) error {
 	_, err := f.uc.FulfilDelivered(ctx, orderID)
 	return err
 }
 
-// deliveryMembers says who acts for a seller organization.
-type deliveryMembers struct {
+// members says who acts for a seller organization.
+type members struct {
 	orgs  domain.OrganizationRepository
 	users domain.UserRepository
 }
 
-func (m deliveryMembers) IsStaff(ctx context.Context, userID string) bool {
+func (m members) IsStaff(ctx context.Context, userID string) bool {
 	u, err := m.users.FindByID(ctx, userID)
 	return err == nil && !u.IsSuspended() && (u.HasRole(domain.RoleAdmin) || u.HasRole(domain.RoleOperator))
 }
 
-func (m deliveryMembers) CanManage(ctx context.Context, organizationID, userID string) bool {
+func (m members) CanManage(ctx context.Context, organizationID, userID string) bool {
 	if organizationID == "" || userID == "" {
 		return false
 	}
@@ -86,4 +86,14 @@ func (m deliveryMembers) CanManage(ctx context.Context, organizationID, userID s
 		return true
 	}
 	return false
+}
+
+// NewOrderFlow connects the engine to the order lifecycle.
+func NewOrderFlow(uc *application.OrderUseCases, orders domain.OrderRepository) OrderFlow {
+	return orderFlow{uc: uc, orders: orders}
+}
+
+// NewMembers connects the engine to organization memberships and platform roles.
+func NewMembers(orgs domain.OrganizationRepository, users domain.UserRepository) Members {
+	return members{orgs: orgs, users: users}
 }

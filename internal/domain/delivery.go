@@ -322,6 +322,15 @@ type DeliveryRepository interface {
 	Claim(ctx context.Context, id, courierID string, payoutMinor int64, maxOpen int, now time.Time) (bool, error)
 	// NoteHandoverAttempt counts a wrong code and returns the attempts so far.
 	NoteHandoverAttempt(ctx context.Context, id string) (int, error)
+	// WhatsApp notices: deliveries whose status the buyer was not told yet, requests couriers were not alerted of,
+	// and the couriers to alert.
+	PendingBuyerNotices(ctx context.Context, limit int) ([]*Delivery, error)
+	MarkBuyerNotified(ctx context.Context, id string, status DeliveryStatus) error
+	PendingBoardAlerts(ctx context.Context, limit int) ([]*Delivery, error)
+	MarkBoardAlerted(ctx context.Context, id string) error
+	OnlineCouriersFor(ctx context.Context, zoneID string, limit int) ([]*Courier, error)
+	// ActiveForBuyer returns the buyer's latest delivery that is not over.
+	ActiveForBuyer(ctx context.Context, buyerID string) (*Delivery, error)
 	// SavePosition replaces the last position of one side; Positions returns both; ClearPositions forgets them.
 	SavePosition(ctx context.Context, p DeliveryPosition) error
 	Positions(ctx context.Context, deliveryID string) ([]DeliveryPosition, error)

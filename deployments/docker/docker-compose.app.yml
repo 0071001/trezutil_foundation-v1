@@ -154,6 +154,9 @@ services:
       WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
       # Negotiation: the supplier portal link, and the approved WhatsApp template suppliers are told with (none: portal only).
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-}
+      # Delivery on WhatsApp: the same secret as order-service (see there).
+      HANDOVER_CODE_SECRET: ${HANDOVER_CODE_SECRET:-}
+      DELIVERY_COMMISSION_BPS: ${DELIVERY_COMMISSION_BPS:-1000}
       # Used for the site's address when PUBLIC_WEB_URL is empty (first origin): the links sent in chats.
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       # "true" lets customers pay their orders by mobile money from WhatsApp (through the payment service).
