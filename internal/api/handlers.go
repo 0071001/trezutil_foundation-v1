@@ -1296,9 +1296,7 @@ func (h *InventoryHandler) ListInventory(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	offset, limit := 0, 20
-	fmt.Sscanf(r.URL.Query().Get("offset"), "%d", &offset)
-	fmt.Sscanf(r.URL.Query().Get("limit"), "%d", &limit)
+	offset, limit := boundedPage(r, 20, 100)
 
 	resources, err := h.inventoryUseCases.ListInventory(r.Context(), tenantID, offset, limit)
 	if err != nil {

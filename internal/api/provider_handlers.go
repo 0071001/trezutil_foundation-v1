@@ -1,7 +1,6 @@
 package api
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/trezutil/trezutil/internal/application/provider"
@@ -30,12 +29,7 @@ func (h *ProviderHandler) ListProvidersH(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	offset, limit := 0, 20
-	fmt.Sscanf(r.URL.Query().Get("offset"), "%d", &offset)
-	fmt.Sscanf(r.URL.Query().Get("limit"), "%d", &limit)
-	if limit == 0 {
-		limit = 20
-	}
+	offset, limit := boundedPage(r, 20, 100)
 
 	providers, err := h.providerUseCases.ListProviders(r.Context(), actorID, orgID, offset, limit)
 	if err != nil {

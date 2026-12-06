@@ -424,13 +424,13 @@ func securityHeaders(next http.Handler) http.Handler {
 func contentSecurityPolicy(mode string) (header, value string) {
 	policy := strings.Join([]string{
 		"default-src 'self'",
-		"script-src 'self' https://js.stripe.com https://accounts.google.com/gsi/client",
+		"script-src 'self' https://js.stripe.com https://accounts.google.com/gsi/client https://challenges.cloudflare.com",
 		"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style",
 		"font-src 'self' https://fonts.gstatic.com",
 		"img-src 'self' data: blob: https:",
 		"media-src 'self' blob:",
 		"connect-src 'self' https://*.stripe.com https://*.stripe.network https://accounts.google.com/gsi/",
-		"frame-src https://*.stripe.com https://*.stripe.network https://accounts.google.com/gsi/",
+		"frame-src https://*.stripe.com https://*.stripe.network https://accounts.google.com/gsi/ https://challenges.cloudflare.com",
 		"object-src 'none'",
 		"base-uri 'self'",
 		"form-action 'self'",

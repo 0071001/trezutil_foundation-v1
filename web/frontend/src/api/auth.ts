@@ -30,8 +30,9 @@ export type DeliveryStatus = 'unknown' | 'accepted' | 'sent' | 'delivered' | 're
 /** Sign-in with a code on the phone or with Google: both open the same kind of session. */
 export const authApi = {
   /** The number goes as typed: the server reads it (any usual form) and answers with the form it will use. */
-  requestCode(phone: string): Promise<OtpChallenge> {
-    return http.post<OtpChallenge>('/auth/request-otp', { phone })
+  requestCode(phone: string, extra: { challengeToken?: string; trap?: string } = {}): Promise<OtpChallenge> {
+    // `website` is the honeypot (always empty for a person); `challenge_token` answers the server's challenge.
+    return http.post<OtpChallenge>('/auth/request-otp', { phone, website: extra.trap ?? '', challenge_token: extra.challengeToken ?? '' })
   },
 
   async codeStatus(requestId: string): Promise<DeliveryStatus> {

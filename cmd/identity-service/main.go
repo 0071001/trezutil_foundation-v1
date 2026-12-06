@@ -17,6 +17,8 @@ import (
 	"github.com/trezutil/trezutil/internal/application/adminmanage"
 	"github.com/trezutil/trezutil/internal/application/exchangerate"
 	"github.com/trezutil/trezutil/internal/application/identity"
+	"github.com/rs/zerolog"
+	"github.com/trezutil/trezutil/internal/application/botguard"
 	"github.com/trezutil/trezutil/internal/application/supplieronboarding"
 	"github.com/trezutil/trezutil/internal/domain"
 	"github.com/trezutil/trezutil/internal/infrastructure/audit"
@@ -98,7 +100,8 @@ func main() {
 	}
 
 	h := api.NewIdentityHandlerWithLimit(svc, common.GetenvInt("OTP_MAX_PER_IP_10MIN", 20)).
-		WithStaffLoginLimit(common.GetenvInt("STAFF_LOGIN_MAX_PER_IP_10MIN", 10))
+		WithStaffLoginLimit(common.GetenvInt("STAFF_LOGIN_MAX_PER_IP_10MIN", 10)).
+		WithBotGuard(buildBotGuard(logger))
 
 	// Seller onboarding (operator-assisted): platform operators create the
 	// organization and add the seller's account as owner; the owner then
@@ -302,4 +305,15 @@ func googleVerifier() identity.GoogleVerifier {
 		return nil
 	}
 	return googleauth.NewVerifier(clientID)
+}
+
+// buildBotGuard turns the sign-in challenge on when TURNSTILE_SECRET_KEY and TURNSTILE_SITE_KEY are both set. Without
+// them nothing changes: no challenge is ever asked. TURNSTILE_FREE_PER_10MIN code requests per address stay free.
+func buildBotGuard(logger zerolog.Logger) *botguard.Guard {
+	secret, site := os.Getenv("TURNSTILE_SECRET_KEY"), os.Getenv("TURNSTILE_SITE_KEY")
+	if secret == "" || site == "" {
+		return botguard.New(nil, "", 0, logger)
+	}
+	logger.Info().Msg("sign-in challenge (Turnstile) enabled")
+	return botguard.New(&botguard.Turnstile{Secret: secret}, site, common.GetenvInt("TURNSTILE_FREE_PER_10MIN", 3), logger)
 }

@@ -134,7 +134,7 @@ describe('a conversation survives signing in', () => {
     await user.click(screen.getByRole('button', { name: /Recevoir le code/ }))
     expect(await screen.findByText(/Code demandé pour le \+243810000001/)).toBeInTheDocument()
     // The number goes as typed; the server reads it.
-    expect(api.calls.find((c) => c.path === '/auth/request-otp')!.body).toEqual({ phone: '081 000 0001' })
+    expect(api.calls.find((c) => c.path === '/auth/request-otp')!.body).toEqual({ phone: '081 000 0001', website: '', challenge_token: '' })
     await user.type(screen.getByLabelText('Code de connexion'), '123456')
     await user.click(screen.getByRole('button', { name: /Se connecter/ }))
     await expectTheSameConversation(api.calls, api.sender())

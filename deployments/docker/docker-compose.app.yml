@@ -105,6 +105,11 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # Refresh tokens issued before sessions were kept are accepted once; set to false 30 days after that release.
       AUTH_ALLOW_LEGACY_REFRESH: ${AUTH_ALLOW_LEGACY_REFRESH:-true}
+      # Sign-in challenge (Cloudflare Turnstile). Both keys set: a code request past the free allowance per address
+      # needs a solved challenge. Either empty: no challenge is ever asked.
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_FREE_PER_10MIN: ${TURNSTILE_FREE_PER_10MIN:-3}
       WHATSAPP_API_BASE_URL: ${WHATSAPP_API_BASE_URL:-https://graph.facebook.com/v20.0}
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
       WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}

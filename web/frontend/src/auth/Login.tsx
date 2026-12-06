@@ -6,6 +6,7 @@ import { keepPendingCode, pendingCode } from '@/auth/progress'
 import { useGoogleButton } from '@/auth/useGoogleButton'
 import { keepForSignIn } from '@/conversation/continuity'
 import { LEGAL } from '@/lib/legal'
+import { Honeypot, TurnstileBox } from '@/lib/turnstile'
 import { safeReturnTo, useSession } from '@/lib/session'
 import type { User } from '@/types'
 import { Icon } from '@/ui/Icon'
@@ -62,6 +63,13 @@ export function GoogleSignIn({ onSignedIn }: { onSignedIn: (user: User) => void 
 
 /** Enough digits to be worth sending: the server reads the number, whatever its usual form. */
 const looksLikeANumber = (raw: string) => raw.replace(/\D/g, '').length >= 8
+
+/** The public site key the server sent with its "a check is required" answer, if that is what this error is. */
+function challengeSiteKey(e: ApiError): string {
+  if (e.code !== 'CHALLENGE_REQUIRED') return ''
+  const key = (e.body as { challenge?: { site_key?: unknown } } | undefined)?.challenge?.site_key
+  return typeof key === 'string' ? key : ''
+}
 
 function phoneError(e: ApiError, step: 'send' | 'verify'): string {
   if (e.code === 'INVALID_PHONE') return t('Ce numéro n’est pas valide. Écris-le avec l’indicatif du pays, par exemple +243 81 234 5678.')
@@ -128,17 +136,26 @@ export function Login() {
     navigate(returnTo, { replace: true })
   }, [user, navigate, returnTo])
 
-  const send = async () => {
+  // After several code requests from one address the server asks for a check: the widget appears, and the request
+  // goes out again by itself once it is solved.
+  const [challengeKey, setChallengeKey] = useState('')
+  const trap = useRef('')
+  const send = async (challengeToken?: string) => {
     if (!looksLikeANumber(phone)) return
     setBusy(true); setError('')
     try {
-      const challenge = await authApi.requestCode(phone.trim())
+      const challenge = await authApi.requestCode(phone.trim(), { challengeToken, trap: trap.current })
+      setChallengeKey('')
       const number = challenge.phone || phone.trim()
       setRequestId(challenge.request_id)
       setPhone(number)
       setCode('')
       keepPendingCode({ requestId: challenge.request_id, phone: number, expiresAt: challenge.expires_at })
-    } catch (err) { setError(phoneError(toApiError(err), 'send')) } finally { setBusy(false) }
+    } catch (err) {
+      const e = toApiError(err)
+      const key = challengeSiteKey(e)
+      if (key) { setChallengeKey(key); setError(t('Un dernier contrôle : confirme que tu n’es pas un robot.')) } else setError(phoneError(e, 'send'))
+    } finally { setBusy(false) }
   }
   const request = (e: FormEvent) => { e.preventDefault(); void send() }
   const verify = async (e: FormEvent) => {
@@ -175,7 +192,9 @@ export function Login() {
           {!requestId && byPhone && (
             <form onSubmit={request}>
               <input type="tel" inputMode="tel" autoComplete="tel" aria-label={t('Numéro de téléphone')} placeholder="+243 81 234 5678" value={phone} onChange={(e) => setPhone(e.target.value)} required autoFocus />
+              <Honeypot onChange={(v) => { trap.current = v }} />
               {error && <p className="form-error" role="alert">{error}</p>}
+              {challengeKey && <TurnstileBox siteKey={challengeKey} onToken={(token) => void send(token)} />}
               <button type="submit" className="mx-phone-btn" disabled={busy || !looksLikeANumber(phone)}>{busy ? t('Envoi…') : t('Recevoir le code')}</button>
               <small>{t('Le code arrive sur WhatsApp.')}</small>
             </form>
@@ -208,7 +227,9 @@ export function Login() {
             <div className="form-grid single">
               <label>{t('Numéro de téléphone')}<input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+243 81 234 5678" required autoFocus /></label>
             </div>
+            <Honeypot onChange={(v) => { trap.current = v }} />
             {error && <p className="form-error" role="alert">{error}</p>}
+            {challengeKey && <TurnstileBox siteKey={challengeKey} onToken={(token) => void send(token)} />}
             <div className="onboarding-actions">
               <Link className="secondary-btn" to={returnTo}>{t('Continuer sans compte')}</Link>
               <button type="submit" className="primary-btn" disabled={busy || !looksLikeANumber(phone)}>{busy ? t('Envoi…') : t('Recevoir le code')} <Icon name="arrow" size={15} /></button>

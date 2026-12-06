@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"net/http"
-	"strconv"
 
 	"github.com/trezutil/trezutil/internal/domain"
 	"github.com/trezutil/trezutil/packages/auth"
@@ -20,13 +19,7 @@ type CustomerReservationLister interface {
 }
 
 func pageParams(r *http.Request) (limit, offset int) {
-	limit, offset = 20, 0
-	if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 && v <= 100 {
-		limit = v
-	}
-	if v, err := strconv.Atoi(r.URL.Query().Get("offset")); err == nil && v >= 0 {
-		offset = v
-	}
+	offset, limit = boundedPage(r, 20, 100)
 	return limit, offset
 }
 

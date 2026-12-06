@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/trezutil/trezutil/internal/application/botguard"
 	"github.com/trezutil/trezutil/internal/application/identity"
 	"github.com/trezutil/trezutil/internal/domain"
 	"github.com/trezutil/trezutil/packages/auth"
@@ -31,6 +32,13 @@ type IdentityHandler struct {
 	useCases     IdentityUseCases
 	ipLimiter    *common.WindowLimiter
 	staffLimiter *common.WindowLimiter
+	guard        *botguard.Guard
+}
+
+// WithBotGuard asks for a challenge on code requests once an address goes past its free allowance.
+func (h *IdentityHandler) WithBotGuard(g *botguard.Guard) *IdentityHandler {
+	h.guard = g
+	return h
 }
 
 // NewIdentityHandler creates an IdentityHandler. OTP requests are limited per
@@ -112,10 +120,27 @@ func (h *IdentityHandler) RequestOTPH(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Phone string `json:"phone"`
+		Phone          string `json:"phone"`
+		Website        string `json:"website"` // honeypot: hidden from people, filled by scripts
+		ChallengeToken string `json:"challenge_token"`
 	}
 	if err := readJSONBody(r, &req); err != nil || req.Phone == "" {
 		writeJSON(w, ErrorResponse{Error: Error{Code: "INVALID_REQUEST", Message: "phone is required"}}, http.StatusBadRequest)
+		return
+	}
+	if req.Website != "" {
+		// A script filled the hidden field. It is answered like a success so it learns nothing, and nothing is sent.
+		logger := common.Logger("identity-service")
+		logger.Warn().Str("event", "security.honeypot").Str("remote", common.ClientIP(r)).Msg("security: honeypot field filled on a code request")
+		writeJSON(w, map[string]interface{}{"request_id": domain.NewID(), "expires_at": isoTime(time.Now().Add(5 * time.Minute).Unix())}, http.StatusOK)
+		return
+	}
+	switch err := h.guard.Check(r.Context(), common.ClientIP(r), req.ChallengeToken); {
+	case errors.Is(err, botguard.ErrChallengeRequired):
+		writeJSON(w, map[string]interface{}{"error": Error{Code: "CHALLENGE_REQUIRED", Message: "Please confirm you are human"}, "challenge": map[string]string{"provider": "turnstile", "site_key": h.guard.SiteKey()}}, http.StatusPreconditionRequired)
+		return
+	case errors.Is(err, botguard.ErrChallengeFailed):
+		writeJSON(w, ErrorResponse{Error: Error{Code: "CHALLENGE_FAILED", Message: "The check was not passed; try again"}}, http.StatusForbidden)
 		return
 	}
 	id, expiresAt, err := h.useCases.RequestOTP(r.Context(), req.Phone)

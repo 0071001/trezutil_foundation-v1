@@ -52,6 +52,7 @@ export const en: Record<string, string> = {
   "Ce numéro ouvre déjà un autre compte Trezutil (créé par exemple en écrivant sur WhatsApp). Connecte-toi avec ce numéro pour l’utiliser.": "This number already opens another Trezutil account (created for instance by writing on WhatsApp). Sign in with that number to use it.",
   "Le numéro d’un compte de l’équipe est ajouté par la plateforme.": "A team account’s number is added by the platform.",
   "Trop de codes demandés. Réessaie plus tard.": "Too many codes requested. Try again later.",
+  "Un dernier contrôle : confirme que tu n’es pas un robot.": "One last check: confirm you are not a robot.",
   "Numéro WhatsApp": "WhatsApp number",
   "Ajoute et vérifie ton numéro pour te connecter avec lui et retrouver ton compte sur WhatsApp.": "Add and verify your number to sign in with it and find your account on WhatsApp.",
   "Vérifier": "Verify",
