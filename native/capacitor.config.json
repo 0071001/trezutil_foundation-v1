@@ -1,0 +1,12 @@
+{
+  "appId": "com.trezutil.app",
+  "appName": "Trezutil",
+  "webDir": "../web/frontend/dist",
+  "backgroundColor": "#ffffff",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 800, "backgroundColor": "#ffffff", "showSpinner": false },
+    "Keyboard": { "resize": "body" },
+    "StatusBar": { "style": "DEFAULT" }
+  }
+}

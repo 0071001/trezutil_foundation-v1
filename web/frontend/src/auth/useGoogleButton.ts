@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { authApi } from '@/api/auth'
 import { googleButtonWidth, renderGoogleButton } from '@/lib/google'
+import { isNative } from '@/lib/native'
 import { useTheme } from '@/lib/theme'
 
 /*
@@ -35,6 +36,8 @@ export function useGoogleButton(holder: RefObject<HTMLDivElement | null>, option
     const turn = ++drawing.current
     const current = () => alive.current && turn === drawing.current
     try {
+      // Google refuses to sign in from an embedded view: in the apps, people use their phone number.
+      if (isNative()) { setState('off'); return }
       const providers = await authApi.providers()
       if (!current()) return
       if (!providers.google.enabled) { setState('off'); return }

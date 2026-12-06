@@ -109,6 +109,8 @@ type ConversationProcessor struct {
 	reservations       CustomerReservations
 	supportContact     string
 	negotiator         Negotiator
+	deliveryDesk       DeliveryDesk
+	publishDesk        PublishDesk
 	listings           ListingReader
 	supplierDesk       SupplierDesk
 }
@@ -337,6 +339,16 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 
 	// A supplier answering the price requests of their business.
 	if result, handled := p.supplierChat(ctx, conv, cx, req); handled {
+		return result, nil
+	}
+
+	// A seller preparing an offer: photos and a few lines, then one yes.
+	if result, handled := p.publishChat(ctx, conv, cx, req); handled {
+		return result, nil
+	}
+
+	// A parcel being followed or carried: the buyer asking where it is, the courier moving it.
+	if result, handled := p.deliveryChat(ctx, conv, cx, req); handled {
 		return result, nil
 	}
 

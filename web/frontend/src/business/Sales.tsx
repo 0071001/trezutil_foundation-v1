@@ -142,7 +142,7 @@ function DeliveryRow({ f, org, manager, action, reload }: { f: Fulfilment; org: 
   )
 }
 
-function DeliveryList({ org, manager }: Business) {
+export function DeliveryList({ org, manager }: Business) {
   const id = org.organization_id
   const [page, setPage] = useState(1)
   const list = useAsync(() => consoleApi.fulfilments(id, { page }), [id, page])
@@ -158,6 +158,3 @@ function DeliveryList({ org, manager }: Business) {
   )
 }
 
-export function BusinessDeliveries() {
-  return <BusinessPage title={t('Livraisons')} lede={t('Ce que ton entreprise doit remettre : livraisons, retraits et rendez-vous.')}>{(b) => <DeliveryList {...b} />}</BusinessPage>
-}

@@ -9,6 +9,7 @@ import { useAsync } from '@/lib/useAsync'
 import { openConfirmation, useConversations } from '@/conversation/store'
 import { offersOf, TRUST_LEVELS, trustLabel } from '@/commerce/offers'
 import { PaymentPanel } from '@/commerce/PaymentPanel'
+import { DeliveryPanel } from '@/commerce/DeliveryPanel'
 import { memoryStore, rememberSupplier } from '@/memory/memory'
 import { OPERATION_STATUS } from '@/operations/operations'
 import { useWorkspace } from '@/shell/workspace'
@@ -197,6 +198,7 @@ export function OrderView() {
         ))}
       </div>
       {error && <ErrorNote error={error} />}
+      <DeliveryPanel order={o} onChanged={() => { order.reload(); orders.reload() }} />
       <PaymentPanel order={o} onUpdated={(next) => { order.setData(next); orders.reload() }} />
       {cancellable && <button type="button" className="danger-link" onClick={() => void cancel()} disabled={cancelling}>{cancelling ? 'Annulation…' : t('Annuler la commande')}</button>}
     </Page>

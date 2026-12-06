@@ -7,12 +7,16 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 
 	"github.com/trezutil/trezutil/infrastructure/postgres"
 	"github.com/trezutil/trezutil/internal/api"
 	"github.com/trezutil/trezutil/internal/application"
 	"github.com/trezutil/trezutil/internal/application/availability"
+	"github.com/trezutil/trezutil/internal/application/delivery"
 	"github.com/trezutil/trezutil/internal/application/hotel"
+	"github.com/trezutil/trezutil/internal/application/publishing"
 	"github.com/trezutil/trezutil/internal/application/reservations"
 	"github.com/trezutil/trezutil/internal/application/vertical"
 	"github.com/trezutil/trezutil/internal/domain"
@@ -76,6 +80,25 @@ func main() {
 	).WithRules(hotels)
 
 	orders := api.NewOrderHandler(orderUseCases)
+	// The delivery engine needs a secret to derive handover codes; without one, orders simply cannot carry a delivery.
+	var deliveryAPI *api.DeliveryHandler
+	if secret := common.Getenv("HANDOVER_CODE_SECRET", ""); len(secret) >= 16 {
+		commission := -1
+		if v := common.Getenv("DELIVERY_COMMISSION_BPS", ""); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n >= 0 && n <= 10000 {
+				commission = n
+			}
+		}
+		svc, err := delivery.New(postgres.NewDeliveryStore(db), delivery.NewOrderFlow(orderUseCases, orderRepo),
+			delivery.NewMembers(orgRepo, userRepo), []byte(secret), commission)
+		if err != nil {
+			log.Fatalf("order-service: delivery: %v", err)
+		}
+		orders = orders.WithDelivery(svc)
+		deliveryAPI = api.NewDeliveryHandler(svc)
+	} else {
+		logger.Warn().Msg("HANDOVER_CODE_SECRET is missing or shorter than 16 characters: the delivery engine is off")
+	}
 	bookings := api.NewReservationHandler(reservationUseCases, availabilityUseCases)
 	inventory := api.NewInventoryHandler(application.NewInventoryUseCases(inventoryRepo, listingRepo, sellerRepo, orgRepo, userRepo, auditLog), nil)
 	fulfillment := api.NewFulfillmentHandler(application.NewFulfillmentUseCases(fulfillmentRepo, orderRepo, reservationRepo, userRepo, orgRepo, auditLog))
@@ -92,6 +115,13 @@ func main() {
 	// The seller side after confirmation: start preparing, ready, delivered, complete (never the buyer).
 	for _, step := range []string{"process", "ready", "fulfil", "complete"} {
 		mux.HandleFunc("POST /api/v1/orders/{order_id}/"+step, pathToQuery("order_id", orders.OrderStepH(step)))
+	}
+	imageStore := postgres.NewListingImageStore(db)
+	mux.HandleFunc("GET /api/v1/listing-images/{id}", api.ListingImageH(imageStore))
+	mux.HandleFunc("POST /api/v1/listing-images", api.UploadListingImageH(publishing.NewService(listingUseCases, orgRepo, orgRepo, sellerRepo, storeRepo,
+		postgres.NewCategoryRepository(db), imageStore, publicWebURL())))
+	if deliveryAPI != nil {
+		deliveryAPI.Register(mux)
 	}
 	// Reservations and availability
 	mux.HandleFunc("POST /api/v1/reservations", bookings.CreateReservationH)
@@ -188,4 +218,16 @@ func tenantStaffOnly(orgs domain.OrganizationRepository, users domain.UserReposi
 			next(w, r)
 		}
 	}
+}
+
+// publicWebURL is the address people open the site at (PUBLIC_WEB_URL, else the first allowed web origin), or "".
+func publicWebURL() string {
+	base := strings.TrimRight(common.Getenv("PUBLIC_WEB_URL", ""), "/")
+	if base == "" {
+		base = strings.TrimRight(strings.TrimSpace(strings.Split(common.Getenv("CORS_ALLOWED_ORIGINS", ""), ",")[0]), "/")
+	}
+	if !strings.HasPrefix(base, "https://") && !strings.HasPrefix(base, "http://") {
+		return ""
+	}
+	return base
 }

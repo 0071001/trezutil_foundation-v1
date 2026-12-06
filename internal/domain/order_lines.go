@@ -60,17 +60,19 @@ func NormalizeOrderLines(lines []OrderLine) ([]OrderLine, error) {
 // SameLines reports whether an order's items are exactly the given lines
 // (used to decide whether an idempotent retry repeats the same order).
 func (o *Order) SameLines(lines []OrderLine) bool {
-	if len(o.Items) != len(lines) {
-		return false
-	}
 	want := make(map[string]int, len(lines))
 	for _, l := range lines {
 		want[l.ListingID] = l.Quantity
 	}
+	have := 0
 	for _, it := range o.Items {
+		if IsDeliveryLine(it.ListingID) {
+			continue // the delivery fee is not something the buyer asked for line by line
+		}
+		have++
 		if q, ok := want[it.ListingID]; !ok || q != it.Quantity {
 			return false
 		}
 	}
-	return true
+	return have == len(lines)
 }

@@ -47,6 +47,64 @@ type Sender struct {
 var ErrSenderNotConfigured = errors.New("whatsapp sender not configured")
 
 // NewSender creates a Cloud API sender.
+// maxMediaBytes bounds what is downloaded for one photo.
+const maxMediaBytes = 8 << 20
+
+func (s *Sender) authorize(req *http.Request) {
+	if s.cfg.APIKey != "" {
+		req.Header.Set("X-API-Key", s.cfg.APIKey)
+	} else {
+		req.Header.Set("Authorization", "Bearer "+s.cfg.AccessToken)
+	}
+}
+
+// FetchMedia downloads a picture a person sent. The message carries an address (url) or, with Meta, an id that is
+// first turned into an address. The credentials are only sent to the provider's own addresses.
+func (s *Sender) FetchMedia(ctx context.Context, id, url string) ([]byte, error) {
+	get := func(u string, json bool) (*http.Response, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			return nil, err
+		}
+		s.authorize(req)
+		return s.client.Do(req)
+	}
+	if url == "" && id != "" {
+		resp, err := get(fmt.Sprintf("%s/%s", s.cfg.BaseURL, id), true)
+		if err != nil {
+			return nil, fmt.Errorf("whatsapp media lookup failed: %w", err)
+		}
+		var meta struct {
+			URL string `json:"url"`
+		}
+		err = json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&meta)
+		resp.Body.Close()
+		if err != nil || meta.URL == "" {
+			return nil, fmt.Errorf("whatsapp media lookup returned no address (%d)", resp.StatusCode)
+		}
+		url = meta.URL
+	}
+	if url == "" {
+		return nil, errors.New("whatsapp media has no address")
+	}
+	resp, err := get(url, false)
+	if err != nil {
+		return nil, fmt.Errorf("whatsapp media download failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("whatsapp media download refused (%d)", resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxMediaBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxMediaBytes {
+		return nil, errors.New("whatsapp media too large")
+	}
+	return data, nil
+}
+
 func NewSender(cfg SenderConfig) *Sender {
 	client := cfg.HTTPClient
 	if client == nil {

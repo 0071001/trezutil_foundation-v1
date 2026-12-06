@@ -29,6 +29,10 @@ type ConversationContext struct {
 	ActiveConversationID string `json:"active_conversation_id,omitempty"`
 	// SupplierDesk is a supplier answering price requests in the chat.
 	SupplierDesk *ChatSupplierDesk `json:"supplier_desk,omitempty"`
+	// Publishing is an offer being prepared by a seller in the chat.
+	Publishing *ChatPublishing `json:"publishing,omitempty"`
+	// Shipping is the delivery of an order being chosen in the chat, before its payment.
+	Shipping *ChatShipping `json:"shipping,omitempty"`
 	// Checkout is the payment of an order carried on in the chat.
 	Checkout *CheckoutState `json:"checkout,omitempty"`
 	// BlockedAction is the request a visitor made that needs an account, put back to them once they sign in (never

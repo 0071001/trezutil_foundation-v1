@@ -44,6 +44,9 @@ type Bridge struct {
 	// Set by WithNegotiations.
 	negotiations       NegotiationReader
 	negotiationNotices domain.NegotiationNoticeStore
+	deliveryNotices    DeliveryNotices
+	mediaFetcher       MediaFetcher
+	photoKeeper        PhotoKeeper
 	failedNotices      map[string]int
 	limit, warnings    *common.WindowLimiter
 	watchInterval      time.Duration
@@ -177,6 +180,35 @@ func (b *Bridge) handle(
 			}
 			if !claimed {
 				continue // redelivery of an already processed message
+			}
+		}
+
+		// A photo from a seller: kept by Trezutil, then handled as a line of the offer being prepared.
+		if msg.Type == domain.MessageTypeImage && b.photoKeeper != nil && b.mediaFetcher != nil && msg.Content != nil {
+			id, _ := msg.Content.Data["media_id"].(string)
+			var address string
+			if len(msg.Content.MediaURLs) > 0 {
+				address = msg.Content.MediaURLs[0]
+			}
+			caption := msg.Content.Text
+			if data, err := b.mediaFetcher.FetchMedia(ctx, id, address); err != nil {
+				b.logger.Warn().Err(err).Msg("WhatsApp photo not downloaded")
+				msg.Type, msg.Content.Text = domain.MessageTypeText, PhotoFailedText
+			} else if saved, err := b.photoKeeper.SavePhoto(ctx, user.ID, data); err != nil {
+				b.logger.Warn().Err(err).Msg("WhatsApp photo not kept")
+				msg.Type, msg.Content.Text = domain.MessageTypeText, PhotoFailedText
+			} else {
+				msg.Type, msg.Content.Text = domain.MessageTypeText, conversation.PhotoPrefix+saved+" "+caption
+			}
+		}
+
+		// A shared location is a message for the delivery chat: it says where a buyer or a courier is.
+		if msg.Type == domain.MessageTypeLocation && msg.Content != nil {
+			lat, okLat := msg.Content.Data["latitude"].(float64)
+			lng, okLng := msg.Content.Data["longitude"].(float64)
+			if okLat && okLng {
+				msg.Type = domain.MessageTypeText
+				msg.Content.Text = fmt.Sprintf("%s%.6f %.6f", conversation.LocationPrefix, lat, lng)
 			}
 		}
 
