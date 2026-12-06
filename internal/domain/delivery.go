@@ -114,6 +114,9 @@ type Courier struct {
 	Online         bool
 	Approved       bool
 	DeliveriesDone int
+	// OrganizationID is the delivery company (a supplier that provides delivery) the courier works for; nil for an
+	// independent courier.
+	OrganizationID *string
 	CreatedAt      time.Time
 }
 
@@ -303,6 +306,7 @@ type DeliveryRepository interface {
 	FindCourierByUser(ctx context.Context, userID string) (*Courier, error)
 	UpdateCourier(ctx context.Context, c *Courier) error
 	ListCouriers(ctx context.Context, approved *bool) ([]*Courier, error)
+	ListCouriersOfOrganization(ctx context.Context, orgID string) ([]*Courier, error)
 
 	CreateDelivery(ctx context.Context, d *Delivery) error
 	FindDelivery(ctx context.Context, id string) (*Delivery, error)

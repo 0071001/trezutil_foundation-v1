@@ -188,6 +188,10 @@ services:
     environment:
       <<: *service-env
       HTTP_PORT: "8085"
+      # Delivery engine (docs/architecture/DELIVERY_ENGINE.md): derives the buyer's handover codes (16+ characters,
+      # keep it secret and stable); without it orders cannot carry a delivery. The courier's cut is 100 % minus this.
+      HANDOVER_CODE_SECRET: ${HANDOVER_CODE_SECRET:-}
+      DELIVERY_COMMISSION_BPS: ${DELIVERY_COMMISSION_BPS:-1000}
 
   payment-service:
     <<: *service

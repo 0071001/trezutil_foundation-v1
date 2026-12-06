@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/trezutil/trezutil/internal/application"
+	"github.com/trezutil/trezutil/internal/application/delivery"
 	"github.com/trezutil/trezutil/internal/application/provider"
 	"github.com/trezutil/trezutil/internal/domain"
 	"github.com/trezutil/trezutil/packages/auth"
@@ -164,6 +166,11 @@ type idempotentOrderCreator interface {
 // items in one order (application.OrderUseCases).
 type cartOrderCreator interface {
 	CreateOrderWithLines(ctx context.Context, actorID string, lines []domain.OrderLine, idempotencyKey string) (*domain.Order, error)
+}
+
+// extrasOrderCreator creates a cart order with extra lines such as the delivery fee (application.OrderUseCases).
+type extrasOrderCreator interface {
+	CreateOrderWithExtras(ctx context.Context, actorID string, lines []domain.OrderLine, idempotencyKey string, extras application.ExtraLines) (*domain.Order, error)
 }
 
 // ReservationUseCases interface for reservation operations.
@@ -503,6 +510,13 @@ func (h *StoreHandler) UpdateStoreH(w http.ResponseWriter, r *http.Request) {
 // OrderHandler handles order HTTP requests.
 type OrderHandler struct {
 	orderUseCases OrderUseCases
+	deliveries    *delivery.Service
+}
+
+// WithDelivery lets orders carry a delivery: the fee becomes a line of the order and the delivery is recorded with it.
+func (h *OrderHandler) WithDelivery(s *delivery.Service) *OrderHandler {
+	h.deliveries = s
+	return h
 }
 
 // NewOrderHandler creates a new OrderHandler.
@@ -525,7 +539,7 @@ func writeOrderCreateFailure(w http.ResponseWriter, err error) {
 func (h *OrderHandler) createCartOrder(w http.ResponseWriter, r *http.Request, actorID string, items []struct {
 	ListingID string `json:"listing_id"`
 	Quantity  int    `json:"quantity"`
-}) {
+}, wanted *delivery.PlaceInput) {
 	creator, ok := h.orderUseCases.(cartOrderCreator)
 	if !ok {
 		writeJSON(w, ErrorResponse{Error: Error{Code: "NOT_SUPPORTED", Message: "Multi-item orders are not supported"}}, http.StatusNotImplemented)
@@ -539,9 +553,30 @@ func (h *OrderHandler) createCartOrder(w http.ResponseWriter, r *http.Request, a
 		}
 		lines = append(lines, domain.OrderLine{ListingID: it.ListingID, Quantity: q})
 	}
-	order, err := creator.CreateOrderWithLines(r.Context(), actorID, lines, r.Header.Get("Idempotency-Key"))
+	var order *domain.Order
+	var err error
+	if wanted != nil {
+		withExtras, supported := h.orderUseCases.(extrasOrderCreator)
+		if !supported || h.deliveries == nil {
+			writeJSON(w, ErrorResponse{Error: Error{Code: "NOT_SUPPORTED", Message: "Delivery is not available"}}, http.StatusNotImplemented)
+			return
+		}
+		order, err = withExtras.CreateOrderWithExtras(r.Context(), actorID, lines, r.Header.Get("Idempotency-Key"), h.deliveries.FeeLine(wanted.ZoneID))
+		if err == nil {
+			if _, perr := h.deliveries.Place(r.Context(), actorID, order, *wanted); perr != nil {
+				// An order without its delivery would be charged for a fee nobody carries out: take it back.
+				_ = h.orderUseCases.CancelOrder(r.Context(), actorID, order.ID)
+				deliveryFailure(w, perr)
+				return
+			}
+		}
+	} else {
+		order, err = creator.CreateOrderWithLines(r.Context(), actorID, lines, r.Header.Get("Idempotency-Key"))
+	}
 	if err != nil {
 		switch {
+		case errors.Is(err, domain.ErrDeliveryNotOffered), errors.Is(err, domain.ErrInvalidDelivery):
+			deliveryFailure(w, err)
 		case errors.Is(err, domain.ErrInvalidOrderLines):
 			writeJSON(w, ErrorResponse{Error: Error{Code: "INVALID_ORDER_ITEMS", Message: err.Error()}}, http.StatusBadRequest)
 		case errors.Is(err, domain.ErrOrderMixedStores):
@@ -584,14 +619,26 @@ func (h *OrderHandler) CreateOrderH(w http.ResponseWriter, r *http.Request) {
 			ListingID string `json:"listing_id"`
 			Quantity  int    `json:"quantity"`
 		} `json:"items"`
+		Delivery *delivery.PlaceInput `json:"delivery"`
 	}
 	if err := readJSONBody(r, &req); err != nil {
 		writeJSON(w, ErrorResponse{Error: Error{Code: "INVALID_REQUEST", Message: "Invalid request format"}}, http.StatusBadRequest)
 		return
 	}
 
+	// An order with a delivery is a cart order, even for one item.
+	if req.Delivery != nil && len(req.Items) == 0 && req.ListingID != "" {
+		q := req.Quantity
+		if q <= 0 {
+			q = 1
+		}
+		req.Items = []struct {
+			ListingID string `json:"listing_id"`
+			Quantity  int    `json:"quantity"`
+		}{{ListingID: req.ListingID, Quantity: q}}
+	}
 	if len(req.Items) > 0 {
-		h.createCartOrder(w, r, actorID, req.Items)
+		h.createCartOrder(w, r, actorID, req.Items, req.Delivery)
 		return
 	}
 

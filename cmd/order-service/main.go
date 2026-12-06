@@ -7,11 +7,13 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 
 	"github.com/trezutil/trezutil/infrastructure/postgres"
 	"github.com/trezutil/trezutil/internal/api"
 	"github.com/trezutil/trezutil/internal/application"
 	"github.com/trezutil/trezutil/internal/application/availability"
+	"github.com/trezutil/trezutil/internal/application/delivery"
 	"github.com/trezutil/trezutil/internal/application/hotel"
 	"github.com/trezutil/trezutil/internal/application/reservations"
 	"github.com/trezutil/trezutil/internal/application/vertical"
@@ -76,6 +78,25 @@ func main() {
 	).WithRules(hotels)
 
 	orders := api.NewOrderHandler(orderUseCases)
+	// The delivery engine needs a secret to derive handover codes; without one, orders simply cannot carry a delivery.
+	var deliveryAPI *api.DeliveryHandler
+	if secret := common.Getenv("HANDOVER_CODE_SECRET", ""); len(secret) >= 16 {
+		commission := -1
+		if v := common.Getenv("DELIVERY_COMMISSION_BPS", ""); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n >= 0 && n <= 10000 {
+				commission = n
+			}
+		}
+		svc, err := delivery.New(postgres.NewDeliveryStore(db), deliveryOrderFlow{uc: orderUseCases, orders: orderRepo},
+			deliveryMembers{orgs: orgRepo, users: userRepo}, []byte(secret), commission)
+		if err != nil {
+			log.Fatalf("order-service: delivery: %v", err)
+		}
+		orders = orders.WithDelivery(svc)
+		deliveryAPI = api.NewDeliveryHandler(svc)
+	} else {
+		logger.Warn().Msg("HANDOVER_CODE_SECRET is missing or shorter than 16 characters: the delivery engine is off")
+	}
 	bookings := api.NewReservationHandler(reservationUseCases, availabilityUseCases)
 	inventory := api.NewInventoryHandler(application.NewInventoryUseCases(inventoryRepo, listingRepo, sellerRepo, orgRepo, userRepo, auditLog), nil)
 	fulfillment := api.NewFulfillmentHandler(application.NewFulfillmentUseCases(fulfillmentRepo, orderRepo, reservationRepo, userRepo, orgRepo, auditLog))
@@ -92,6 +113,9 @@ func main() {
 	// The seller side after confirmation: start preparing, ready, delivered, complete (never the buyer).
 	for _, step := range []string{"process", "ready", "fulfil", "complete"} {
 		mux.HandleFunc("POST /api/v1/orders/{order_id}/"+step, pathToQuery("order_id", orders.OrderStepH(step)))
+	}
+	if deliveryAPI != nil {
+		deliveryAPI.Register(mux)
 	}
 	// Reservations and availability
 	mux.HandleFunc("POST /api/v1/reservations", bookings.CreateReservationH)

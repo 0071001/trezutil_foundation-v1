@@ -32,8 +32,10 @@ CREATE TABLE IF NOT EXISTS couriers (
     online          BOOLEAN NOT NULL DEFAULT FALSE,
     approved        BOOLEAN NOT NULL DEFAULT FALSE,
     deliveries_done INTEGER NOT NULL DEFAULT 0,
+    organization_id VARCHAR(64),
     created_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
+CREATE INDEX IF NOT EXISTS couriers_org_idx ON couriers (organization_id) WHERE organization_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS deliveries (
     id                VARCHAR(64) PRIMARY KEY,

@@ -97,6 +97,15 @@ func (f *fakeRepo) UpdateCourier(_ context.Context, c *domain.Courier) error {
 	f.couriers[c.ID] = c
 	return nil
 }
+func (f *fakeRepo) ListCouriersOfOrganization(_ context.Context, org string) ([]*domain.Courier, error) {
+	var out []*domain.Courier
+	for _, c := range f.couriers {
+		if c.OrganizationID != nil && *c.OrganizationID == org {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
 func (f *fakeRepo) ListCouriers(context.Context, *bool) ([]*domain.Courier, error) {
 	var out []*domain.Courier
 	for _, c := range f.couriers {
@@ -322,7 +331,7 @@ func (r *rig) readyToShip(d *domain.Delivery) {
 func (r *rig) approvedCourier(user string) *domain.Courier {
 	r.t.Helper()
 	ctx := context.Background()
-	c, err := r.svc.RegisterCourier(ctx, user, "Joël", "+243810000002", domain.VehicleMotorbike, []string{r.zone.ID})
+	c, err := r.svc.RegisterCourier(ctx, user, "Joël", "+243810000002", domain.VehicleMotorbike, []string{r.zone.ID}, nil)
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -540,7 +549,7 @@ func TestCourierFlowAndFirstToClaimWins(t *testing.T) {
 func TestCouriersNeedApprovalAndHaveALimit(t *testing.T) {
 	r := newRig(t)
 	ctx := context.Background()
-	c, err := r.svc.RegisterCourier(ctx, "newbie", "Nina", "+243810000009", domain.VehicleBicycle, []string{r.zone.ID})
+	c, err := r.svc.RegisterCourier(ctx, "newbie", "Nina", "+243810000009", domain.VehicleBicycle, []string{r.zone.ID}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -548,7 +557,7 @@ func TestCouriersNeedApprovalAndHaveALimit(t *testing.T) {
 	is(t, err, domain.ErrCourierNotApproved)
 	_, err = r.svc.ApproveCourier(ctx, "seller", c.ID, true)
 	is(t, err, domain.ErrInsufficientPermissions)
-	_, err = r.svc.RegisterCourier(ctx, "x", "X", "+243810000010", domain.VehicleCar, []string{"unknown-zone"})
+	_, err = r.svc.RegisterCourier(ctx, "x", "X", "+243810000010", domain.VehicleCar, []string{"unknown-zone"}, nil)
 	is(t, err, domain.ErrInvalidDelivery)
 
 	r.approvedCourier("busy")
@@ -616,4 +625,22 @@ func TestHandoverCodeIsStableAndPerDelivery(t *testing.T) {
 	if p := domain.CourierPayoutFor(1000, 1000); p != 900 {
 		t.Errorf("payout %d", p)
 	}
+}
+
+func TestADeliveryCompanyRegistersItsCouriers(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	org := "org-1"
+	// Only someone who acts for the company can attach a courier to it.
+	_, err := r.svc.RegisterCourier(ctx, "outsider", "Eve", "+243810000020", domain.VehicleCar, []string{r.zone.ID}, &org)
+	is(t, err, domain.ErrInsufficientPermissions)
+	c, err := r.svc.RegisterCourier(ctx, "seller", "Paul", "+243810000021", domain.VehicleMotorbike, []string{r.zone.ID}, &org)
+	if err != nil || c.OrganizationID == nil || *c.OrganizationID != org {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if list, err := r.svc.ProviderCouriers(ctx, "seller", org); err != nil || len(list) != 1 {
+		t.Fatalf("%v %v", list, err)
+	}
+	_, err = r.svc.ProviderCouriers(ctx, "outsider", org)
+	is(t, err, domain.ErrInsufficientPermissions)
 }

@@ -123,21 +123,25 @@ func (s *DeliveryStore) SaveSettings(ctx context.Context, set domain.DeliverySet
 
 // ---- couriers
 
-const courierColumns = `id, user_id, name, phone, vehicle, zone_ids, online, approved, deliveries_done, created_at`
+const courierColumns = `id, user_id, name, phone, vehicle, zone_ids, online, approved, deliveries_done, organization_id, created_at`
 
 func scanCourier(row interface{ Scan(...any) error }) (*domain.Courier, error) {
 	var c domain.Courier
 	var vehicle string
-	if err := row.Scan(&c.ID, &c.UserID, &c.Name, &c.Phone, &vehicle, pq.Array(&c.ZoneIDs), &c.Online, &c.Approved, &c.DeliveriesDone, &c.CreatedAt); err != nil {
+	var org sql.NullString
+	if err := row.Scan(&c.ID, &c.UserID, &c.Name, &c.Phone, &vehicle, pq.Array(&c.ZoneIDs), &c.Online, &c.Approved, &c.DeliveriesDone, &org, &c.CreatedAt); err != nil {
 		return nil, err
 	}
 	c.Vehicle = domain.VehicleType(vehicle)
+	if org.Valid {
+		c.OrganizationID = &org.String
+	}
 	return &c, nil
 }
 
 func (s *DeliveryStore) CreateCourier(ctx context.Context, c *domain.Courier) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO couriers (`+courierColumns+`) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-		c.ID, c.UserID, c.Name, c.Phone, string(c.Vehicle), pq.Array(c.ZoneIDs), c.Online, c.Approved, c.DeliveriesDone, c.CreatedAt)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO couriers (`+courierColumns+`) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+		c.ID, c.UserID, c.Name, c.Phone, string(c.Vehicle), pq.Array(c.ZoneIDs), c.Online, c.Approved, c.DeliveriesDone, c.OrganizationID, c.CreatedAt)
 	if err != nil {
 		var pe *pq.Error
 		if errors.As(err, &pe) && pe.Code == "23505" {
@@ -174,6 +178,24 @@ func (s *DeliveryStore) UpdateCourier(ctx context.Context, c *domain.Courier) er
 		return domain.ErrCourierNotFound
 	}
 	return nil
+}
+
+// ListCouriersOfOrganization returns the couriers working for a delivery company.
+func (s *DeliveryStore) ListCouriersOfOrganization(ctx context.Context, orgID string) ([]*domain.Courier, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+courierColumns+` FROM couriers WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 500`, orgID)
+	if err != nil {
+		return nil, fmt.Errorf("list organization couriers: %w", err)
+	}
+	defer rows.Close()
+	var out []*domain.Courier
+	for rows.Next() {
+		c, err := scanCourier(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
 }
 
 func (s *DeliveryStore) ListCouriers(ctx context.Context, approved *bool) ([]*domain.Courier, error) {

@@ -138,7 +138,11 @@ func (s *Service) Place(ctx context.Context, buyerID string, order *domain.Order
 
 // PlaceInput is what the buyer writes.
 type PlaceInput struct {
-	ZoneID, Address, ReceiverName, ReceiverPhone, Note string
+	ZoneID        string `json:"zone_id"`
+	Address       string `json:"address"`
+	ReceiverName  string `json:"receiver_name"`
+	ReceiverPhone string `json:"receiver_phone"`
+	Note          string `json:"note"`
 }
 
 // ---------------------------------------------------------------- reading
@@ -383,7 +387,11 @@ func (s *Service) MarkFailed(ctx context.Context, actorID, deliveryID, reason st
 // ---------------------------------------------------------------- the courier's steps
 
 // RegisterCourier creates the courier profile of a user; an admin approves it before it can take deliveries.
-func (s *Service) RegisterCourier(ctx context.Context, userID, name, phone string, vehicle domain.VehicleType, zoneIDs []string) (*domain.Courier, error) {
+func (s *Service) RegisterCourier(ctx context.Context, userID, name, phone string, vehicle domain.VehicleType, zoneIDs []string, organizationID *string) (*domain.Courier, error) {
+	// A courier who works for a delivery company is registered by someone who acts for that company.
+	if organizationID != nil && !s.members.CanManage(ctx, *organizationID, userID) {
+		return nil, domain.ErrInsufficientPermissions
+	}
 	for _, id := range zoneIDs {
 		z, err := s.repo.FindZone(ctx, id)
 		if err != nil || z.OrganizationID != nil {
@@ -394,10 +402,19 @@ func (s *Service) RegisterCourier(ctx context.Context, userID, name, phone strin
 	if err != nil {
 		return nil, err
 	}
+	c.OrganizationID = organizationID
 	if err := s.repo.CreateCourier(ctx, c); err != nil {
 		return nil, err
 	}
 	return c, nil
+}
+
+// ProviderCouriers lists the couriers of a delivery company to the people who act for it.
+func (s *Service) ProviderCouriers(ctx context.Context, actorID, organizationID string) ([]*domain.Courier, error) {
+	if !s.members.CanManage(ctx, organizationID, actorID) {
+		return nil, domain.ErrInsufficientPermissions
+	}
+	return s.repo.ListCouriersOfOrganization(ctx, organizationID)
 }
 
 // MyCourier returns the courier profile of a user.
