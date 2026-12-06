@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/trezutil/trezutil/internal/domain"
 	whatsappinfra "github.com/trezutil/trezutil/internal/infrastructure/whatsapp"
@@ -406,3 +407,32 @@ func TestWebhookH_FinishesWhenTheProviderStopsWaiting(t *testing.T) {
 		t.Errorf("expected the message to be processed on a live context, got %d message(s), ctx error %v", len(svc.texts), svc.ctxErr)
 	}
 }
+
+// A signed message older than the inbox remembers cannot be told from a replay: it is dropped, recent ones stay.
+func TestFreshMessagesDropsWhatIsTooOldToBeDeduplicated(t *testing.T) {
+	now := int64(1_900_000_000)
+	in := []domain.Message{
+		{IdempotencyKey: "recent", CreatedAt: now - 60},
+		{IdempotencyKey: "week-old-retry", CreatedAt: now - 7*24*3600},
+		{IdempotencyKey: "replayed-capture", CreatedAt: now - 40*24*3600},
+		{IdempotencyKey: "no-timestamp"},
+	}
+	got := freshMessages(in, now)
+	var keys []string
+	for _, m := range got {
+		keys = append(keys, m.IdempotencyKey)
+	}
+	want := []string{"recent", "week-old-retry", "no-timestamp"}
+	if len(keys) != len(want) {
+		t.Fatalf("got %v, want %v", keys, want)
+	}
+	for i := range want {
+		if keys[i] != want[i] {
+			t.Fatalf("got %v, want %v", keys, want)
+		}
+	}
+}
+
+// The recorded webhook bodies in this package carry fixed times (2024-01-01 and around 1790000000): judge their age
+// from the earliest, so none of them is "too old"; the age rule has its own test with an explicit clock.
+func init() { webhookClock = func() time.Time { return time.Unix(1_704_067_230, 0) } }

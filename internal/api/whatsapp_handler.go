@@ -66,6 +66,27 @@ func NewWhatsAppHandler(service WebhookService, adapters ...*whatsappinfra.Adapt
 	return NewWhatsappHandler(service, adapters...)
 }
 
+// maxMessageAge: a signed message older than this is ignored. Messages already handled are remembered for 30 days
+// (the inbox's retention), after which a captured copy of the signed body could no longer be told from a new
+// message; providers retry for days, not weeks, so nothing genuine is that old.
+// webhookClock is the clock used to judge a message's age (replaced in tests whose fixtures carry fixed times).
+var webhookClock = time.Now
+
+const maxMessageAge = 14 * 24 * 60 * 60
+
+// freshMessages drops messages whose own timestamp is older than maxMessageAge. A message without a usable
+// timestamp is kept: it is deduplicated by its id like any other.
+func freshMessages(messages []domain.Message, now int64) []domain.Message {
+	out := messages[:0:0]
+	for _, m := range messages {
+		if m.CreatedAt > 0 && now-m.CreatedAt > maxMessageAge {
+			continue
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
 func (h *WhatsappHandler) WebhookH(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -143,6 +164,7 @@ func (h *WhatsappHandler) WebhookH(w http.ResponseWriter, r *http.Request) {
 				}}, http.StatusBadRequest)
 				return
 			}
+			messages = freshMessages(messages, webhookClock().Unix())
 			if len(messages) == 0 {
 				continue
 			}

@@ -1,6 +1,9 @@
 package domain
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 type AIIntent struct {
 	Intent      CommerceActionType
@@ -45,10 +48,29 @@ func (i *AIIntent) ConfidenceOK(threshold float64) bool {
 	return i.Confidence >= threshold
 }
 
+// HasUntrustedFields reports whether the model put an identity, role or confirmation field in its parameters, at any
+// depth and however it is spelled (user_id, userId, User-ID, "user id"). Those are decided by the server from the
+// verified session, never taken from model output.
 func (i *AIIntent) HasUntrustedFields() bool {
-	for k := range i.Parameters {
-		if isSensitiveField(k) {
-			return true
+	return hasSensitiveKey(i.Parameters, 0)
+}
+
+func hasSensitiveKey(v interface{}, depth int) bool {
+	if depth > 8 {
+		return true // too deep to be a real parameter: refuse rather than scan forever
+	}
+	switch x := v.(type) {
+	case map[string]interface{}:
+		for k, inner := range x {
+			if isSensitiveField(k) || hasSensitiveKey(inner, depth+1) {
+				return true
+			}
+		}
+	case []interface{}:
+		for _, inner := range x {
+			if hasSensitiveKey(inner, depth+1) {
+				return true
+			}
 		}
 	}
 	return false
@@ -56,17 +78,33 @@ func (i *AIIntent) HasUntrustedFields() bool {
 
 func isSensitiveField(field string) bool {
 	sensitiveFields := map[string]bool{
-		"actor_id":           true,
-		"tenant_id":          true,
-		"user_id":            true,
-		"organization_id":    true,
-		"role":               true,
-		"permissions":        true,
-		"confirmation_state": true,
-		"confirmed":          true,
-		"secret_ref":         true,
+		"actorid":           true,
+		"tenantid":          true,
+		"userid":            true,
+		"organizationid":    true,
+		"orgid":             true,
+		"sellerid":          true,
+		"customerid":        true,
+		"role":              true,
+		"roles":             true,
+		"permissions":       true,
+		"confirmationstate": true,
+		"confirmed":         true,
+		"secretref":         true,
 	}
-	return sensitiveFields[field]
+	return sensitiveFields[normaliseKey(field)]
+}
+
+// normaliseKey lower-cases a key and drops separators, so user_id, userId, User-ID and "user id" are one name.
+func normaliseKey(field string) string {
+	out := make([]rune, 0, len(field))
+	for _, r := range strings.ToLower(field) {
+		if r == '_' || r == '-' || r == ' ' || r == '.' {
+			continue
+		}
+		out = append(out, r)
+	}
+	return string(out)
 }
 
 var AIAcceptedActions = []CommerceActionType{

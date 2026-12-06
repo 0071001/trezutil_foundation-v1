@@ -157,7 +157,7 @@ func (a *Adapter) parseMessage(msg ProviderMessage, conversationExternalID strin
 	switch msgType {
 	case domain.MessageTypeText:
 		if msg.Text != nil {
-			content.Text = msg.Text.Body
+			content.Text = capInboundText(msg.Text.Body)
 		}
 		if choice != "" {
 			content.Text = choice
@@ -456,4 +456,15 @@ type OutboundButton struct {
 	ID    string `json:"id,omitempty"`
 	Title string `json:"title,omitempty"`
 	URL   string `json:"url,omitempty"`
+}
+
+// maxInboundText is the longest message taken from a sender (WhatsApp itself stops at 4096 characters): more is cut,
+// so a crafted body cannot make the assistant, a paid model, read a book.
+const maxInboundText = 4000
+
+func capInboundText(text string) string {
+	if r := []rune(text); len(r) > maxInboundText {
+		return string(r[:maxInboundText])
+	}
+	return text
 }

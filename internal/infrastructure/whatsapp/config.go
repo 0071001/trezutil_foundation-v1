@@ -34,6 +34,9 @@ func ConversationSenderConfigs(getenv func(key, def string) string) (replies, te
 		}
 	}
 	templates = replies
+	// In production a media address must be public https: see SenderConfig.PublicMediaOnly.
+	production := strings.EqualFold(strings.TrimSpace(getenv("APP_ENV", "")), "production")
+	replies.PublicMediaOnly, templates.PublicMediaOnly = production, production
 	onKapso := strings.EqualFold(strings.TrimSpace(getenv("NEGOTIATION_WHATSAPP_PROVIDER", "")), "kapso")
 	if meta.Configured() && !onKapso {
 		templates = meta

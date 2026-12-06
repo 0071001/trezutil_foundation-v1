@@ -235,3 +235,24 @@ func TestAIProviderEntity_Validation(t *testing.T) {
 		}
 	}
 }
+
+// The model may not smuggle an identity, role or confirmation into its parameters, however it spells or nests it.
+func TestHasUntrustedFields_AnySpellingAnyDepth(t *testing.T) {
+	for name, params := range map[string]map[string]interface{}{
+		"camel case":        {"userId": "u1"},
+		"upper with dash":   {"User-ID": "u1"},
+		"with a space":      {"organization id": "o1"},
+		"nested map":        {"filters": map[string]interface{}{"user_id": "u1"}},
+		"inside a list":     {"items": []interface{}{map[string]interface{}{"role": "admin"}}},
+		"confirmation flag": {"Confirmed": true},
+	} {
+		in := &AIIntent{Parameters: params}
+		if !in.HasUntrustedFields() {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	ok := &AIIntent{Parameters: map[string]interface{}{"query": "ciment", "max_price": 20, "filters": map[string]interface{}{"city": "Kinshasa"}}}
+	if ok.HasUntrustedFields() {
+		t.Error("ordinary search parameters were refused")
+	}
+}

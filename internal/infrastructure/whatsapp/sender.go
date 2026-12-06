@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	neturl "net/url"
 	"strings"
 	"time"
 )
@@ -30,6 +32,10 @@ type SenderConfig struct {
 	OTPTemplateLang string
 	Timeout         time.Duration
 	HTTPClient      *http.Client
+	// PublicMediaOnly makes FetchMedia refuse an address that is not https or that points inside a private network
+	// (loopback, private ranges, link-local, the cloud metadata address). Turned on in production; the provider's
+	// media addresses are public. Left off where an emulator on a private address stands in for the provider.
+	PublicMediaOnly bool
 }
 
 // Configured reports whether the sender has everything needed to call the API.
@@ -86,6 +92,11 @@ func (s *Sender) FetchMedia(ctx context.Context, id, url string) ([]byte, error)
 	}
 	if url == "" {
 		return nil, errors.New("whatsapp media has no address")
+	}
+	if s.cfg.PublicMediaOnly {
+		if err := checkPublicMediaURL(ctx, url); err != nil {
+			return nil, err
+		}
 	}
 	resp, err := get(url, false)
 	if err != nil {
@@ -343,4 +354,29 @@ func (s *Sender) SendTemplate(ctx context.Context, to, name, language string, pa
 		"type":              "template",
 		"template":          template,
 	})
+}
+
+// checkPublicMediaURL refuses a media address that could reach our own network, where the sender's credentials and
+// the response would be of use to an attacker (server-side request forgery). The address comes from the provider's
+// signed payload, so this is a second line, not the first.
+func checkPublicMediaURL(ctx context.Context, raw string) error {
+	u, err := neturl.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+		return errors.New("whatsapp media address must be https")
+	}
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, u.Hostname())
+	if err != nil || len(ips) == 0 {
+		return errors.New("whatsapp media host does not resolve")
+	}
+	for _, ip := range ips {
+		if isInternalIP(ip.IP) {
+			return errors.New("whatsapp media address points inside a private network")
+		}
+	}
+	return nil
+}
+
+func isInternalIP(ip net.IP) bool {
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsUnspecified() || ip.IsMulticast() || ip.Equal(net.IPv4(169, 254, 169, 254))
 }
