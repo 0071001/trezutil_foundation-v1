@@ -258,6 +258,13 @@ func (s *DeliveryStore) CreateDelivery(ctx context.Context, d *domain.Delivery) 
 	return nil
 }
 
+func (s *DeliveryStore) DeleteUnpaid(ctx context.Context, id string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM deliveries WHERE id=$1 AND status='PLACED'`, id); err != nil {
+		return fmt.Errorf("delete delivery: %w", err)
+	}
+	return nil
+}
+
 func (s *DeliveryStore) one(ctx context.Context, where string, arg any) (*domain.Delivery, error) {
 	d, err := scanDelivery(s.db.QueryRowContext(ctx, `SELECT `+deliveryColumns+` FROM deliveries WHERE `+where, arg))
 	if errors.Is(err, sql.ErrNoRows) {

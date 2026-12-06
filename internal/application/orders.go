@@ -213,6 +213,9 @@ func (u *OrderUseCases) ConfirmOrder(ctx context.Context, actorID string, orderI
 
 	// Consume inventory for each item
 	for _, item := range order.Items {
+		if domain.IsDeliveryLine(item.ListingID) {
+			continue // the delivery fee holds no stock
+		}
 		inv, err := u.inventoryRepo.FindByListingIDForUpdate(ctx, order.OrganizationID, item.ListingID)
 		if err != nil {
 			// If no inventory resource exists, skip (non-inventory-controlled)
