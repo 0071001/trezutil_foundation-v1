@@ -60,6 +60,7 @@ type deliveryJSON struct {
 	HandoverLocked   bool        `json:"handover_locked"`
 	FailureReason    string      `json:"failure_reason,omitempty"`
 	Code             string      `json:"handover_code,omitempty"`
+	TrackToken       string      `json:"track_token,omitempty"`
 	Events           []eventJSON `json:"events,omitempty"`
 	CreatedAt        int64       `json:"created_at"`
 	UpdatedAt        int64       `json:"updated_at"`
@@ -214,7 +215,31 @@ func (h *DeliveryHandler) ForOrderH(w http.ResponseWriter, r *http.Request) {
 		deliveryFailure(w, err)
 		return
 	}
-	writeJSON(w, detailOut(det, forBuyer), http.StatusOK)
+	out := detailOut(det, forBuyer)
+	if !det.Delivery.Status.IsFinal() {
+		out.TrackToken = h.svc.TrackToken(det.Delivery.ID, domain.PartyBuyer)
+	}
+	writeJSON(w, out, http.StatusOK)
+}
+
+// AttachH handles POST /delivery/orders/{order_id} {zone_id, address, receiver_name, receiver_phone, note}: the buyer
+// asks for a delivery on an order not paid yet. The fee becomes a line of the order, which is returned priced again.
+func (h *DeliveryHandler) AttachH(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userOrReject(w, r)
+	if !ok {
+		return
+	}
+	var in delivery.PlaceInput
+	if err := readJSONBody(r, &in); err != nil {
+		writeJSON(w, ErrorResponse{Error: Error{Code: "INVALID_REQUEST", Message: "Invalid request format"}}, http.StatusBadRequest)
+		return
+	}
+	order, d, err := h.svc.Attach(r.Context(), userID, r.PathValue("order_id"), in)
+	if err != nil {
+		deliveryFailure(w, err)
+		return
+	}
+	writeJSON(w, map[string]any{"order_id": order.ID, "total": order.TotalAmount, "currency": order.Currency, "delivery": deliveryOut(d, forBuyer)}, http.StatusOK)
 }
 
 // MineH handles GET /delivery/mine : the buyer's deliveries.
@@ -245,7 +270,7 @@ func (h *DeliveryHandler) SellerListH(w http.ResponseWriter, r *http.Request) {
 		deliveryFailure(w, err)
 		return
 	}
-	writeJSON(w, map[string]any{"deliveries": listOut(list, forSeller)}, http.StatusOK)
+	writeJSON(w, map[string]any{"deliveries": h.listOut(list, forSeller)}, http.StatusOK)
 }
 
 // SellerGetH handles GET /delivery/{id} for a member of the seller (the timeline included).
@@ -314,7 +339,7 @@ func (h *DeliveryHandler) SellerStepH(w http.ResponseWriter, r *http.Request) {
 		deliveryFailure(w, err)
 		return
 	}
-	writeJSON(w, deliveryOut(d, forSeller), http.StatusOK)
+	writeJSON(w, h.deliveryOut(d, forSeller), http.StatusOK)
 }
 
 // SettingsH handles GET and PUT /delivery/settings?organization_id= .
@@ -524,7 +549,7 @@ func (h *DeliveryHandler) CourierMineH(w http.ResponseWriter, r *http.Request) {
 		deliveryFailure(w, err)
 		return
 	}
-	writeJSON(w, map[string]any{"deliveries": listOut(list, forCourier)}, http.StatusOK)
+	writeJSON(w, map[string]any{"deliveries": h.listOut(list, forCourier)}, http.StatusOK)
 }
 
 // CourierStepH handles POST /delivery/{id}/courier/{step}: claim, release, pickup, confirm (code), missed (reason).
@@ -567,7 +592,7 @@ func (h *DeliveryHandler) CourierStepH(w http.ResponseWriter, r *http.Request) {
 		deliveryFailure(w, err)
 		return
 	}
-	writeJSON(w, deliveryOut(d, forCourier), http.StatusOK)
+	writeJSON(w, h.deliveryOut(d, forCourier), http.StatusOK)
 }
 
 // ---- staff
@@ -644,6 +669,7 @@ func (h *DeliveryHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/delivery/options", h.OptionsH)
 	mux.HandleFunc("GET /api/v1/delivery/mine", h.MineH)
 	mux.HandleFunc("GET /api/v1/delivery/orders/{order_id}", h.ForOrderH)
+	mux.HandleFunc("POST /api/v1/delivery/orders/{order_id}", h.AttachH)
 	mux.HandleFunc("GET /api/v1/delivery/seller", h.SellerListH)
 	mux.HandleFunc("GET /api/v1/delivery/settings", h.SettingsH)
 	mux.HandleFunc("PUT /api/v1/delivery/settings", h.SettingsH)
@@ -753,4 +779,22 @@ func (h *DeliveryHandler) TrackPositionH(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, map[string]string{"status": "recorded"}, http.StatusOK)
+}
+
+// deliveryOut shapes a delivery for its audience; whoever carries it also gets the link of the live map.
+func (h *DeliveryHandler) deliveryOut(d *domain.Delivery, audience string) deliveryJSON {
+	out := deliveryOut(d, audience)
+	carrying := d.Status == domain.ParcelAssigned || d.Status == domain.ParcelInTransit
+	if carrying && (audience == forCourier || (audience == forSeller && d.Carrier == domain.CarrierSeller)) {
+		out.TrackToken = h.svc.TrackToken(d.ID, domain.PartyCourier)
+	}
+	return out
+}
+
+func (h *DeliveryHandler) listOut(list []*domain.Delivery, audience string) []deliveryJSON {
+	out := make([]deliveryJSON, 0, len(list))
+	for _, d := range list {
+		out = append(out, h.deliveryOut(d, audience))
+	}
+	return out
 }

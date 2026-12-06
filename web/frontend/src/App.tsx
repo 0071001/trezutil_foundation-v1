@@ -1,4 +1,5 @@
 import { TrackPage } from '@/delivery/TrackPage'
+import { CourierPage } from '@/delivery/CourierPage'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { I18nProvider } from '@/lib/i18n'
 import { SessionProvider } from '@/lib/session'
@@ -21,7 +22,8 @@ import { NegotiationsList, NegotiationView } from '@/negotiation/Negotiations'
 import { SupplierRequest, SupplierRequests } from '@/supplier/Requests'
 import { MyOffers } from '@/supplier/MyOffers'
 import { Dashboard } from '@/business/Dashboard'
-import { BusinessBookings, BusinessDeliveries, BusinessOrders } from '@/business/Sales'
+import { BusinessBookings, BusinessOrders } from '@/business/Sales'
+import { BusinessDeliveries } from '@/business/Deliveries'
 import { BusinessOffers, BusinessStock } from '@/business/Catalogue'
 import { BusinessAnalytics, BusinessCustomers, BusinessFinance } from '@/business/Money'
 import { BusinessSettings, BusinessTeam, BusinessUsage } from '@/business/Company'
@@ -58,6 +60,7 @@ export function AppRoutes() {
         <Route path="business/orders" element={<BusinessOrders />} />
         <Route path="business/bookings" element={<BusinessBookings />} />
         <Route path="business/deliveries" element={<BusinessDeliveries />} />
+        <Route path="courier" element={<CourierPage />} />
         <Route path="business/offers" element={<BusinessOffers />} />
         <Route path="business/stock" element={<BusinessStock />} />
         <Route path="business/customers" element={<BusinessCustomers />} />
