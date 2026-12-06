@@ -1,0 +1,619 @@
+package delivery
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/trezutil/trezutil/internal/domain"
+)
+
+// ---- fakes
+
+type fakeRepo struct {
+	mu         sync.Mutex
+	zones      map[string]*domain.DeliveryZone
+	settings   map[string]domain.DeliverySettings
+	couriers   map[string]*domain.Courier
+	deliveries map[string]*domain.Delivery
+	events     []*domain.DeliveryEvent
+}
+
+func newFakeRepo() *fakeRepo {
+	return &fakeRepo{zones: map[string]*domain.DeliveryZone{}, settings: map[string]domain.DeliverySettings{}, couriers: map[string]*domain.Courier{}, deliveries: map[string]*domain.Delivery{}}
+}
+
+func (f *fakeRepo) CreateZone(_ context.Context, z *domain.DeliveryZone) error {
+	f.zones[z.ID] = z
+	return nil
+}
+func (f *fakeRepo) UpdateZone(_ context.Context, z *domain.DeliveryZone) error {
+	f.zones[z.ID] = z
+	return nil
+}
+func (f *fakeRepo) FindZone(_ context.Context, id string) (*domain.DeliveryZone, error) {
+	if z, ok := f.zones[id]; ok {
+		return z, nil
+	}
+	return nil, domain.ErrDeliveryZoneNotFound
+}
+func (f *fakeRepo) ZonesFor(_ context.Context, org string) ([]*domain.DeliveryZone, error) {
+	var own, platform []*domain.DeliveryZone
+	for _, z := range f.zones {
+		if !z.Active {
+			continue
+		}
+		if z.OrganizationID == nil {
+			platform = append(platform, z)
+		} else if *z.OrganizationID == org {
+			own = append(own, z)
+		}
+	}
+	if len(own) > 0 {
+		return own, nil
+	}
+	return platform, nil
+}
+func (f *fakeRepo) ListZones(_ context.Context, org *string) ([]*domain.DeliveryZone, error) {
+	var out []*domain.DeliveryZone
+	for _, z := range f.zones {
+		if (org == nil && z.OrganizationID == nil) || (org != nil && z.OrganizationID != nil && *z.OrganizationID == *org) {
+			out = append(out, z)
+		}
+	}
+	return out, nil
+}
+func (f *fakeRepo) GetSettings(_ context.Context, org string) (domain.DeliverySettings, error) {
+	if s, ok := f.settings[org]; ok {
+		return s, nil
+	}
+	return domain.DefaultDeliverySettings(org), nil
+}
+func (f *fakeRepo) SaveSettings(_ context.Context, s domain.DeliverySettings) error {
+	f.settings[s.OrganizationID] = s
+	return nil
+}
+func (f *fakeRepo) CreateCourier(_ context.Context, c *domain.Courier) error {
+	f.couriers[c.ID] = c
+	return nil
+}
+func (f *fakeRepo) FindCourier(_ context.Context, id string) (*domain.Courier, error) {
+	if c, ok := f.couriers[id]; ok {
+		return c, nil
+	}
+	return nil, domain.ErrCourierNotFound
+}
+func (f *fakeRepo) FindCourierByUser(_ context.Context, uid string) (*domain.Courier, error) {
+	for _, c := range f.couriers {
+		if c.UserID == uid {
+			return c, nil
+		}
+	}
+	return nil, domain.ErrCourierNotFound
+}
+func (f *fakeRepo) UpdateCourier(_ context.Context, c *domain.Courier) error {
+	f.couriers[c.ID] = c
+	return nil
+}
+func (f *fakeRepo) ListCouriers(context.Context, *bool) ([]*domain.Courier, error) {
+	var out []*domain.Courier
+	for _, c := range f.couriers {
+		out = append(out, c)
+	}
+	return out, nil
+}
+func (f *fakeRepo) CreateDelivery(_ context.Context, d *domain.Delivery) error {
+	for _, x := range f.deliveries {
+		if x.OrderID == d.OrderID {
+			return domain.ErrDeliveryAlreadyExists
+		}
+	}
+	cp := *d
+	f.deliveries[d.ID] = &cp
+	return nil
+}
+func (f *fakeRepo) FindDelivery(_ context.Context, id string) (*domain.Delivery, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if d, ok := f.deliveries[id]; ok {
+		cp := *d
+		return &cp, nil
+	}
+	return nil, domain.ErrDeliveryNotFound
+}
+func (f *fakeRepo) FindDeliveryByOrder(_ context.Context, order string) (*domain.Delivery, error) {
+	for _, d := range f.deliveries {
+		if d.OrderID == order {
+			cp := *d
+			return &cp, nil
+		}
+	}
+	return nil, domain.ErrDeliveryNotFound
+}
+func (f *fakeRepo) ListForOrganization(_ context.Context, org string, _ []domain.DeliveryStatus, _ int) ([]*domain.Delivery, error) {
+	var out []*domain.Delivery
+	for _, d := range f.deliveries {
+		if d.OrganizationID == org {
+			cp := *d
+			out = append(out, &cp)
+		}
+	}
+	return out, nil
+}
+func (f *fakeRepo) ListForBuyer(_ context.Context, buyer string, _ int) ([]*domain.Delivery, error) {
+	var out []*domain.Delivery
+	for _, d := range f.deliveries {
+		if d.BuyerID == buyer {
+			cp := *d
+			out = append(out, &cp)
+		}
+	}
+	return out, nil
+}
+func (f *fakeRepo) Board(_ context.Context, zones []string, _ int) ([]*domain.Delivery, error) {
+	var out []*domain.Delivery
+	for _, d := range f.deliveries {
+		for _, z := range zones {
+			if d.Status == domain.ParcelSeekingCourier && d.ZoneID == z {
+				cp := *d
+				out = append(out, &cp)
+			}
+		}
+	}
+	return out, nil
+}
+func (f *fakeRepo) ListForCourier(_ context.Context, courier string, active bool, _ int) ([]*domain.Delivery, error) {
+	var out []*domain.Delivery
+	for _, d := range f.deliveries {
+		if d.CourierID != nil && *d.CourierID == courier && (!active || d.Status == domain.ParcelAssigned || d.Status == domain.ParcelInTransit) {
+			cp := *d
+			out = append(out, &cp)
+		}
+	}
+	return out, nil
+}
+func (f *fakeRepo) Move(_ context.Context, id string, from, to domain.DeliveryStatus, set domain.DeliveryChange, now time.Time) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d := f.deliveries[id]
+	if d == nil || d.Status != from {
+		return false, nil
+	}
+	d.Status = to
+	if set.Carrier != "" {
+		d.Carrier = set.Carrier
+	}
+	if set.CarrierName != nil {
+		d.CarrierName = *set.CarrierName
+	}
+	if set.CarrierPhone != nil {
+		d.CarrierPhone = *set.CarrierPhone
+	}
+	if set.FailureReason != nil {
+		d.FailureReason = *set.FailureReason
+	}
+	if set.ClearCourier {
+		d.CourierID, d.CourierPayout, d.Carrier = nil, 0, ""
+	}
+	d.UpdatedAt = now
+	return true, nil
+}
+func (f *fakeRepo) Claim(_ context.Context, id, courier string, payout int64, maxOpen int, now time.Time) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	open := 0
+	for _, d := range f.deliveries {
+		if d.CourierID != nil && *d.CourierID == courier && (d.Status == domain.ParcelAssigned || d.Status == domain.ParcelInTransit) {
+			open++
+		}
+	}
+	if open >= maxOpen {
+		return false, domain.ErrCourierBusy
+	}
+	d := f.deliveries[id]
+	if d == nil || d.Status != domain.ParcelSeekingCourier || d.CourierID != nil {
+		return false, nil
+	}
+	d.Status, d.Carrier, d.CourierID, d.CourierPayout, d.UpdatedAt = domain.ParcelAssigned, domain.CarrierCourier, &courier, payout, now
+	return true, nil
+}
+func (f *fakeRepo) NoteHandoverAttempt(_ context.Context, id string) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.deliveries[id].HandoverAttempts++
+	return f.deliveries[id].HandoverAttempts, nil
+}
+func (f *fakeRepo) AddEvent(_ context.Context, e *domain.DeliveryEvent) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.events = append(f.events, e)
+	return nil
+}
+func (f *fakeRepo) Events(_ context.Context, id string) ([]*domain.DeliveryEvent, error) {
+	var out []*domain.DeliveryEvent
+	for _, e := range f.events {
+		if e.DeliveryID == id {
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
+type fakeFlow struct {
+	order     *domain.Order
+	prepared  int
+	ready     int
+	delivered int
+	failDeliv error
+}
+
+func (f *fakeFlow) Order(context.Context, string) (*domain.Order, error) { return f.order, nil }
+func (f *fakeFlow) Prepare(context.Context, string, string) error {
+	f.prepared++
+	f.order.Status = domain.OrderStatusProcessing
+	return nil
+}
+func (f *fakeFlow) MarkReady(context.Context, string, string) error {
+	f.ready++
+	f.order.Status = domain.OrderStatusReadyForFulfillment
+	return nil
+}
+func (f *fakeFlow) Delivered(context.Context, string) error {
+	f.delivered++
+	return f.failDeliv
+}
+
+type fakeMembers struct{ managers map[string]bool }
+
+func (m fakeMembers) CanManage(_ context.Context, org, user string) bool {
+	return m.managers[org+"/"+user]
+}
+func (m fakeMembers) IsStaff(_ context.Context, user string) bool { return user == "staff" }
+
+// ---- helpers
+
+var secret = []byte("0123456789abcdef-secret")
+
+type rig struct {
+	t     *testing.T
+	repo  *fakeRepo
+	flow  *fakeFlow
+	svc   *Service
+	zone  *domain.DeliveryZone
+	order *domain.Order
+}
+
+func newRig(t *testing.T) *rig {
+	t.Helper()
+	repo := newFakeRepo()
+	order := &domain.Order{ID: "order-1", OrganizationID: "org-1", CustomerID: "buyer", Status: domain.OrderStatusPaid}
+	flow := &fakeFlow{order: order}
+	svc, err := New(repo, flow, fakeMembers{managers: map[string]bool{"org-1/seller": true}}, secret, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zone, _ := domain.NewDeliveryZone(nil, "Gombe", 500, "USD", 1, time.Now())
+	repo.zones[zone.ID] = zone
+	return &rig{t: t, repo: repo, flow: flow, svc: svc, zone: zone, order: order}
+}
+
+func (r *rig) place() *domain.Delivery {
+	r.t.Helper()
+	d, err := r.svc.Place(context.Background(), "buyer", r.order, PlaceInput{ZoneID: r.zone.ID, Address: "Avenue du Commerce 12, près de la pharmacie", ReceiverName: "Awa", ReceiverPhone: "+243810000001"})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return d
+}
+
+func (r *rig) readyToShip(d *domain.Delivery) {
+	r.t.Helper()
+	ctx := context.Background()
+	if _, err := r.svc.StartPreparing(ctx, "seller", d.ID); err != nil {
+		r.t.Fatal(err)
+	}
+	if _, err := r.svc.MarkReady(ctx, "seller", d.ID); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+func (r *rig) approvedCourier(user string) *domain.Courier {
+	r.t.Helper()
+	ctx := context.Background()
+	c, err := r.svc.RegisterCourier(ctx, user, "Joël", "+243810000002", domain.VehicleMotorbike, []string{r.zone.ID})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	if _, err := r.svc.ApproveCourier(ctx, "staff", c.ID, true); err != nil {
+		r.t.Fatal(err)
+	}
+	if _, err := r.svc.SetOnline(ctx, user, true); err != nil {
+		r.t.Fatal(err)
+	}
+	return c
+}
+
+func is(t *testing.T, got, want error) {
+	t.Helper()
+	if !errors.Is(got, want) {
+		t.Fatalf("error = %v, want %v", got, want)
+	}
+}
+
+// ---- tests
+
+func TestFeeLineMakesTheDeliveryPartOfTheOrder(t *testing.T) {
+	r := newRig(t)
+	items, err := r.svc.FeeLine(r.zone.ID)(context.Background(), "org-1", "USD")
+	if err != nil || len(items) != 1 {
+		t.Fatalf("%v %v", items, err)
+	}
+	if !domain.IsDeliveryLine(items[0].ListingID) || items[0].TotalPrice.AmountMinor != 500 {
+		t.Errorf("fee line: %+v", items[0])
+	}
+	_, err = r.svc.FeeLine(r.zone.ID)(context.Background(), "org-1", "CDF")
+	is(t, err, domain.ErrInvalidDelivery)
+	_, err = r.svc.FeeLine("nowhere")(context.Background(), "org-1", "USD")
+	is(t, err, domain.ErrDeliveryNotOffered)
+
+	// A seller that turned delivery off offers nothing, whatever the platform zones are.
+	r.repo.settings["org-1"] = domain.DeliverySettings{OrganizationID: "org-1"}
+	_, err = r.svc.FeeLine(r.zone.ID)(context.Background(), "org-1", "USD")
+	is(t, err, domain.ErrDeliveryNotOffered)
+}
+
+func TestASellersOwnZonesReplaceThePlatformOnes(t *testing.T) {
+	r := newRig(t)
+	org := "org-1"
+	own, _ := domain.NewDeliveryZone(&org, "Ma zone", 900, "USD", 1, time.Now())
+	r.repo.zones[own.ID] = own
+	opts, _ := r.svc.Options(context.Background(), "org-1")
+	if len(opts.Zones) != 1 || opts.Zones[0].ID != own.ID {
+		t.Errorf("zones: %+v", opts.Zones)
+	}
+	other, _ := r.svc.Options(context.Background(), "org-2")
+	if len(other.Zones) != 1 || other.Zones[0].ID != r.zone.ID {
+		t.Errorf("another seller keeps the platform zones: %+v", other.Zones)
+	}
+}
+
+func TestPlaceIsIdempotentAndOnlyForTheBuyer(t *testing.T) {
+	r := newRig(t)
+	a := r.place()
+	b := r.place()
+	if a.ID != b.ID {
+		t.Error("placing twice made two deliveries")
+	}
+	_, err := r.svc.Place(context.Background(), "someone-else", r.order, PlaceInput{ZoneID: r.zone.ID})
+	is(t, err, domain.ErrDeliveryNotYours)
+	_, err = r.svc.Place(context.Background(), "buyer", &domain.Order{ID: "o2", OrganizationID: "org-1", CustomerID: "buyer"}, PlaceInput{ZoneID: r.zone.ID, Address: "x"})
+	if err == nil {
+		t.Error("a bad address was accepted")
+	}
+}
+
+func TestSellerDeliversItselfWithTheBuyersCode(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	d := r.place()
+	if r.order.Status = domain.OrderStatusPendingPayment; true {
+		list, _ := r.svc.ListForSeller(ctx, "seller", "org-1", nil, 10)
+		if len(list) != 0 {
+			t.Error("a delivery of an unpaid order must stay out of the seller's list")
+		}
+		_, err := r.svc.StartPreparing(ctx, "seller", d.ID)
+		is(t, err, domain.ErrDeliveryOrderNotPayable)
+		r.order.Status = domain.OrderStatusPaid
+	}
+	_, err := r.svc.StartPreparing(ctx, "stranger", d.ID)
+	is(t, err, domain.ErrDeliveryNotFound)
+	r.readyToShip(d)
+	if r.flow.prepared != 1 || r.flow.ready != 1 {
+		t.Errorf("the order was not driven: %+v", r.flow)
+	}
+	_, err = r.svc.DeliverMyself(ctx, "seller", d.ID, "", "")
+	is(t, err, domain.ErrInvalidDelivery)
+	if _, err = r.svc.DeliverMyself(ctx, "seller", d.ID, "Marc", "+243810000003"); err != nil {
+		t.Fatal(err)
+	}
+
+	det, err := r.svc.ForBuyer(ctx, "buyer", r.order.ID)
+	if err != nil || det.Code == "" {
+		t.Fatalf("the buyer must hold the code: %+v %v", det, err)
+	}
+	if _, err := r.svc.ForBuyer(ctx, "intruder", r.order.ID); !errors.Is(err, domain.ErrDeliveryNotFound) {
+		t.Errorf("another person must not see the delivery: %v", err)
+	}
+	sellerView, _ := r.svc.ForSeller(ctx, "seller", d.ID)
+	if sellerView.Code != "" {
+		t.Error("the seller must not read the buyer's code")
+	}
+	_, err = r.svc.MarkDelivered(ctx, "seller", d.ID, "0000x")
+	is(t, err, domain.ErrHandoverCodeWrong)
+	done, err := r.svc.MarkDelivered(ctx, "seller", d.ID, det.Code)
+	if err != nil || done.Status != domain.ParcelDelivered {
+		t.Fatalf("%v %v", done, err)
+	}
+	if r.flow.delivered != 1 {
+		t.Error("the order was not closed")
+	}
+	if again, _ := r.svc.ForBuyer(ctx, "buyer", r.order.ID); again.Code != "" {
+		t.Error("a delivered parcel has no code to give")
+	}
+}
+
+func TestFiveWrongCodesLockTheHandover(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	d := r.place()
+	r.readyToShip(d)
+	if _, err := r.svc.DeliverMyself(ctx, "seller", d.ID, "Marc", "+243810000003"); err != nil {
+		t.Fatal(err)
+	}
+	right := domain.HandoverCode(secret, d.ID)
+	wrong := "0000"
+	if right == wrong {
+		wrong = "0001"
+	}
+	var last error
+	for i := 0; i < domain.MaxHandoverAttempts; i++ {
+		_, last = r.svc.MarkDelivered(ctx, "seller", d.ID, wrong)
+	}
+	is(t, last, domain.ErrHandoverLocked)
+	_, err := r.svc.MarkDelivered(ctx, "seller", d.ID, right)
+	is(t, err, domain.ErrHandoverLocked)
+}
+
+func TestCourierFlowAndFirstToClaimWins(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	d := r.place()
+	r.readyToShip(d)
+	c1 := r.approvedCourier("courier-1")
+	r.approvedCourier("courier-2")
+
+	if b, _ := r.svc.Board(ctx, "courier-1"); len(b) != 0 {
+		t.Error("nothing is asked yet")
+	}
+	if _, err := r.svc.AskCourier(ctx, "seller", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	board, _ := r.svc.Board(ctx, "courier-1")
+	if len(board) != 1 || board[0].PayoutMinor != 450 {
+		t.Fatalf("board: %+v", board)
+	}
+
+	var wg sync.WaitGroup
+	results := make([]error, 2)
+	for i, u := range []string{"courier-1", "courier-2"} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, results[i] = r.svc.Claim(ctx, u, d.ID)
+		}()
+	}
+	wg.Wait()
+	won := 0
+	for _, e := range results {
+		if e == nil {
+			won++
+		} else {
+			is(t, e, domain.ErrDeliveryTaken)
+		}
+	}
+	if won != 1 {
+		t.Fatalf("%d couriers took the same delivery", won)
+	}
+
+	holder := "courier-1"
+	if cur, _ := r.repo.FindDelivery(ctx, d.ID); cur.CourierID != nil && *cur.CourierID != c1.ID {
+		holder = "courier-2"
+	}
+	// release puts it back on the board for the other one
+	if _, err := r.svc.Release(ctx, holder, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := r.svc.Board(ctx, "courier-1"); len(b) != 1 {
+		t.Error("a released delivery returns to the board")
+	}
+	if _, err := r.svc.Claim(ctx, "courier-1", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.svc.PickUp(ctx, "courier-2", d.ID); !errors.Is(err, domain.ErrDeliveryNotFound) {
+		t.Errorf("only the holder moves it: %v", err)
+	}
+	if _, err := r.svc.PickUp(ctx, "courier-1", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	det, _ := r.svc.ForBuyer(ctx, "buyer", r.order.ID)
+	done, err := r.svc.Confirm(ctx, "courier-1", d.ID, det.Code)
+	if err != nil || done.Status != domain.ParcelDelivered || done.CourierPayout != 450 {
+		t.Fatalf("%+v %v", done, err)
+	}
+	if r.flow.delivered != 1 {
+		t.Error("the order was not closed")
+	}
+}
+
+func TestCouriersNeedApprovalAndHaveALimit(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	c, err := r.svc.RegisterCourier(ctx, "newbie", "Nina", "+243810000009", domain.VehicleBicycle, []string{r.zone.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = r.svc.SetOnline(ctx, "newbie", true)
+	is(t, err, domain.ErrCourierNotApproved)
+	_, err = r.svc.ApproveCourier(ctx, "seller", c.ID, true)
+	is(t, err, domain.ErrInsufficientPermissions)
+	_, err = r.svc.RegisterCourier(ctx, "x", "X", "+243810000010", domain.VehicleCar, []string{"unknown-zone"})
+	is(t, err, domain.ErrInvalidDelivery)
+
+	r.approvedCourier("busy")
+	for i := 0; i < domain.MaxCourierOpen+1; i++ {
+		order := &domain.Order{ID: "o" + string(rune('a'+i)), OrganizationID: "org-1", CustomerID: "buyer", Status: domain.OrderStatusPaid}
+		r.flow.order = order
+		r.order = order
+		d := r.place()
+		r.readyToShip(d)
+		if _, err := r.svc.AskCourier(ctx, "seller", d.ID); err != nil {
+			t.Fatal(err)
+		}
+		_, err := r.svc.Claim(ctx, "busy", d.ID)
+		if i < domain.MaxCourierOpen && err != nil {
+			t.Fatalf("claim %d: %v", i, err)
+		}
+		if i == domain.MaxCourierOpen {
+			is(t, err, domain.ErrCourierBusy)
+		}
+	}
+}
+
+func TestMissedDeliveryCanBeSentAgain(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	d := r.place()
+	r.readyToShip(d)
+	r.approvedCourier("courier-1")
+	if _, err := r.svc.AskCourier(ctx, "seller", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.svc.Claim(ctx, "courier-1", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.svc.PickUp(ctx, "courier-1", d.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, err := r.svc.Missed(ctx, "courier-1", d.ID, "  ")
+	is(t, err, domain.ErrInvalidDelivery)
+	if _, err = r.svc.Missed(ctx, "courier-1", d.ID, "Personne à l’adresse"); err != nil {
+		t.Fatal(err)
+	}
+	back, err := r.svc.Retry(ctx, "seller", d.ID)
+	if err != nil || back.Status != domain.ParcelReady || back.CourierID != nil {
+		t.Fatalf("%+v %v", back, err)
+	}
+	if _, err := r.svc.Cancel(ctx, "seller", d.ID, "Acheteur injoignable"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = r.svc.Retry(ctx, "seller", d.ID)
+	is(t, err, domain.ErrInvalidDeliveryStep)
+}
+
+func TestHandoverCodeIsStableAndPerDelivery(t *testing.T) {
+	a, b := domain.HandoverCode(secret, "d1"), domain.HandoverCode(secret, "d2")
+	if len(a) != 4 || a != domain.HandoverCode(secret, "d1") {
+		t.Errorf("code: %q", a)
+	}
+	if a == b && domain.HandoverCode(secret, "d3") == a {
+		t.Error("codes should differ between deliveries")
+	}
+	if domain.HandoverCode([]byte("another-secret-value"), "d1") == a && domain.HandoverCode([]byte("another-secret-value"), "d9") == domain.HandoverCode(secret, "d9") {
+		t.Error("the secret must matter")
+	}
+	if p := domain.CourierPayoutFor(1000, 1000); p != 900 {
+		t.Errorf("payout %d", p)
+	}
+}

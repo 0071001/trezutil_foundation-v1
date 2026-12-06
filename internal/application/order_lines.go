@@ -15,6 +15,16 @@ import (
 // customer returns the original order when the items match, and conflicts
 // otherwise.
 func (u *OrderUseCases) CreateOrderWithLines(ctx context.Context, actorID string, lines []domain.OrderLine, idempotencyKey string) (*domain.Order, error) {
+	return u.CreateOrderWithExtras(ctx, actorID, lines, idempotencyKey, nil)
+}
+
+// ExtraLines adds lines that are not listings (the delivery fee) once the seller of the order is known. It returns
+// them in the order's currency.
+type ExtraLines func(ctx context.Context, organizationID, currency string) ([]*domain.OrderItem, error)
+
+// CreateOrderWithExtras is CreateOrderWithLines with extra lines (a delivery fee) added after the listings, so the
+// order total, the payment and any refund cover them.
+func (u *OrderUseCases) CreateOrderWithExtras(ctx context.Context, actorID string, lines []domain.OrderLine, idempotencyKey string, extras ExtraLines) (*domain.Order, error) {
 	if actorID == "" {
 		return nil, domain.ErrInsufficientPermissions
 	}
@@ -71,6 +81,16 @@ func (u *OrderUseCases) CreateOrderWithLines(ctx context.Context, actorID string
 	}
 	if !u.canCreateOrder(ctx, actor, tenantID) {
 		return nil, domain.ErrInsufficientPermissions
+	}
+	if extras != nil {
+		more, err := extras(ctx, tenantID, currency)
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range more {
+			items = append(items, it)
+			snapshot = append(snapshot, *it)
+		}
 	}
 
 	order := domain.NewOrder(tenantID, sellerID, actorID, storeID, items, currency, now)

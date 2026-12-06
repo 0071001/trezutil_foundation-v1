@@ -272,6 +272,17 @@ func (u *OrderUseCases) advanceOrder(
 	apply func(order *domain.Order, now int64) error,
 	after func(order *domain.Order, now int64) error,
 ) (*domain.Order, error) {
+	return u.advanceOrderAs(ctx, actorID, false, orderID, from, to, action, apply, after)
+}
+
+// advanceOrderAs is advanceOrder; trusted skips the seller-side check for a step the platform itself takes (the
+// buyer's handover code was just verified), and records the platform as the actor.
+func (u *OrderUseCases) advanceOrderAs(
+	ctx context.Context, actorID string, trusted bool, orderID string,
+	from, to domain.OrderStatus, action string,
+	apply func(order *domain.Order, now int64) error,
+	after func(order *domain.Order, now int64) error,
+) (*domain.Order, error) {
 	if actorID == "" {
 		return nil, domain.ErrInsufficientPermissions
 	}
@@ -284,7 +295,7 @@ func (u *OrderUseCases) advanceOrder(
 		return nil, domain.ErrOrderNotFound
 	}
 
-	if !u.canManageOrder(ctx, order, actorID) {
+	if !trusted && !u.canManageOrder(ctx, order, actorID) {
 		return nil, domain.ErrInsufficientPermissions
 	}
 
@@ -361,6 +372,14 @@ func (u *OrderUseCases) ReadyForFulfillment(ctx context.Context, actorID string,
 // FulfilOrder moves a ready order to FULFILLED: it has been handed over or delivered.
 func (u *OrderUseCases) FulfilOrder(ctx context.Context, actorID string, orderID string) (*domain.Order, error) {
 	return u.advanceOrder(ctx, actorID, orderID,
+		domain.OrderStatusReadyForFulfillment, domain.OrderStatusFulfilled, "mark delivered",
+		func(o *domain.Order, now int64) error { return o.Fulfil(now) }, nil)
+}
+
+// FulfilDelivered marks an order delivered once its delivery was confirmed with the buyer's handover code. The
+// caller has verified the code; the courier who handed the goods over is not a member of the seller.
+func (u *OrderUseCases) FulfilDelivered(ctx context.Context, orderID string) (*domain.Order, error) {
+	return u.advanceOrderAs(ctx, "system:delivery", true, orderID,
 		domain.OrderStatusReadyForFulfillment, domain.OrderStatusFulfilled, "mark delivered",
 		func(o *domain.Order, now int64) error { return o.Fulfil(now) }, nil)
 }
