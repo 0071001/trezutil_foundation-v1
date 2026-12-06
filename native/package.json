@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "description": "Trezutil for iOS and Android: the web app in a native shell (Capacitor).",
   "dependencies": {
+    "@capacitor-community/speech-recognition": "^8.0.0",
     "@capacitor/android": "^9.1.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/browser": "^9.0.2",
@@ -14,6 +15,7 @@
     "@capacitor/status-bar": "^9.0.2"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^9.1.0"
   }
 }

@@ -20,4 +20,8 @@ The app's origin is `https://localhost` (Android) and `capacitor://localhost` (i
 
 ## Differences from the web
 - Google sign-in is hidden (Google refuses embedded views); phone-number sign-in only.
-- Not yet done: microphone permission strings, back button, status-bar colours, external links in the system browser, push notifications, app icon and splash artwork, signing.
+- `web/frontend/src/lib/nativeInit.ts` (loaded only in the shell): back button, status bar follows the theme, splash hidden once ready, external links open in the system browser, speech recognition backed by the phone's recogniser (same object the browser offers).
+- Icons and splash: `native/assets/` -> `npx capacitor-assets generate --ios --android`.
+
+## Verified / not yet
+Verified on an Android 14 emulator against production: content loads, chat answers, menu, back button. Not yet: a real phone, the mic on a real device, iOS build, release signing, push notifications, deep links.
