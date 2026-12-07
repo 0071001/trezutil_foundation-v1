@@ -36,7 +36,7 @@ export function MobileSettings() {
       </Group>
       <SectionLabel>{t('PRÉFÉRENCES')}</SectionLabel>
       <Group>
-        <ToggleRow title={t('Notifications')} detail={t('Missions, offres et commandes')} checked={notices.enabled} onChange={(v) => noticePrefs.set({ enabled: v })} />
+        <ToggleRow title={t('Notifications')} detail={t('Opérations, offres et commandes')} checked={notices.enabled} onChange={(v) => noticePrefs.set({ enabled: v })} />
         <ToggleRow title={t('Retour haptique')} detail={canVibrate() ? t('Réactions tactiles discrètes') : t('Non pris en charge par cet appareil')} checked={prefs.haptics && canVibrate()} disabled={!canVibrate()}
           onChange={(v) => { mobilePrefs.set({ haptics: v }); if (v) haptic() }} />
       </Group>

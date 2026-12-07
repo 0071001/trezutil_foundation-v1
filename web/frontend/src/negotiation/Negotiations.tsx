@@ -7,6 +7,7 @@ import { useSession } from '@/lib/session'
 import { useAsync } from '@/lib/useAsync'
 import { deadlineText, eventText, NegotiationError, PARTICIPANT, STATUS } from '@/negotiation/labels'
 import { Icon } from '@/ui/Icon'
+import { Avatar, Cell, DataTable, Pill, ProPage, StatStrip } from '@/ui/pro'
 import { Badge, Empty, ErrorNote, Loading } from '@/ui/kit'
 import { t, tn } from '@/lib/i18n'
 
@@ -49,35 +50,43 @@ function waReason(error: string): string {
 export function NegotiationsList() {
   const { signedIn, user } = useSession()
   const list = useAsync(() => negotiationsApi.list(), [signedIn], signedIn)
+  const all = list.data ?? []
   return (
-    <Shell title={t('Négociations')} lede={t('Les demandes de prix envoyées aux fournisseurs pour toi, dans les limites que tu as fixées.')}>
+    <ProPage eyebrow={t('ESPACE COMMERCIAL')} title={t('Négociations')} lede={t('Les demandes de prix envoyées aux fournisseurs pour toi, dans les limites que tu as fixées.')}>
       {user === null ? <SignIn />
         : list.loading && !list.data ? <Loading />
           : list.error ? <ErrorNote error={list.error} onRetry={list.reload} />
-            : !list.data?.length ? (
-              <Empty trezy="accueil" icon="handshake" title={t('Aucune négociation')}>
+            : !all.length ? (
+              <Empty icon="handshake" title={t('Aucune négociation')}>
                 {t('Ouvre une offre dans une conversation et choisis « Négocier » : Trezutil demande le meilleur prix au fournisseur, sans révéler ton plafond.')}
               </Empty>
             ) : (
-              <div className="list">
-                {list.data.map((n) => {
-                  const [label, tone] = STATUS[n.status] ?? [n.status, 'neutral']
-                  const offers = n.participants.map((p) => openOffer(n, p.id, 'supplier')).filter(Boolean)
-                  const best = offers.length ? Math.min(...offers.map((o) => o!.unit_minor)) : 0
-                  return (
-                    <Link key={n.id} className="list-row" to={`/negotiations/${n.id}`}>
-                      <span className="list-icon"><Icon name="handshake" size={17} /></span>
-                      <span className="list-copy">
-                        <b>{n.title}</b>
-                        <small>{tn(n.participants.length, '{n} fournisseur', '{n} fournisseurs')} · {n.quantity} × · {best ? t('meilleure offre {price}', { price: formatMinor(best, n.currency) }) : t('pas encore d’offre')}{isOpen(n.status) && n.status !== 'awaiting_decision' ? ` · ${deadlineText(n.deadline)}` : ''}</small>
-                      </span>
-                      <Badge tone={tone}>{label}</Badge>
-                    </Link>
-                  )
-                })}
-              </div>
+              <>
+                <StatStrip stats={[
+                  { icon: 'handshake', label: t('Négociations'), value: all.length },
+                  { icon: 'clock', label: t('En cours'), value: all.filter((n) => n.status === 'soliciting' || n.status === 'negotiating').length, tone: 'blue' },
+                  { icon: 'shield', label: t('À toi de décider'), value: all.filter((n) => n.status === 'awaiting_decision').length, tone: 'amber' },
+                  { icon: 'check', label: t('Offre acceptée'), value: all.filter((n) => n.status === 'accepted').length, tone: 'green' },
+                ]} />
+                <DataTable caption={t('Négociations')} template="minmax(0,2.4fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) 170px"
+                  columns={[{ key: 'n', label: t('Négociation') }, { key: 'f', label: t('Fournisseurs') }, { key: 'b', label: t('Meilleure offre'), align: 'end' }, { key: 'e', label: t('Échéance') }, { key: 's', label: t('Statut') }]}>
+                  {all.map((n) => {
+                    const [label, tone] = STATUS[n.status] ?? [n.status, 'neutral']
+                    const offers = n.participants.map((p) => openOffer(n, p.id, 'supplier')?.unit_minor ?? 0).filter((v) => v > 0)
+                    return (
+                      <Link key={n.id} role="row" className="pro-row" to={`/negotiations/${n.id}`}>
+                        <Cell label={t('Négociation')} className="primary"><Avatar name={n.title} icon="handshake" /><span className="pro-main"><b>{n.title}</b><small>{n.quantity} ×</small></span></Cell>
+                        <Cell label={t('Fournisseurs')}>{n.participants.length}</Cell>
+                        <Cell label={t('Meilleure offre')} align="end" className="amount">{offers.length ? formatMinor(Math.min(...offers), n.currency) : '—'}</Cell>
+                        <Cell label={t('Échéance')} className="muted">{isOpen(n.status) && n.status !== 'awaiting_decision' ? deadlineText(n.deadline) : formatDateTime(n.deadline)}</Cell>
+                        <Cell label={t('Statut')}><Pill tone={tone}>{label}</Pill></Cell>
+                      </Link>
+                    )
+                  })}
+                </DataTable>
+              </>
             )}
-    </Shell>
+    </ProPage>
   )
 }
 

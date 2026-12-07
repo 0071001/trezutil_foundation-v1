@@ -18,21 +18,21 @@ export function Missions() {
   const navigate = useNavigate()
   const { missions } = useWorkspace()
   const [filter, setFilter] = useState<Filter>('all')
-  useEffect(() => { document.title = `${t('Missions')} — Trezutil` }, [])
+  useEffect(() => { document.title = `${t('Opérations')} — Trezutil` }, [])
   const list = (missions.data ?? []).filter((m) => filter === 'all' || (filter === 'done' ? FINISHED.has(m.status) : !FINISHED.has(m.status)))
   return (
-    <Screen title={t('Missions')}>
+    <Screen title={t('Opérations')}>
       {!signedIn ? (
         <button type="button" className="mx-primary" onClick={() => navigate('/login?returnTo=%2Foperations')}>{t('Se connecter')}</button>
       ) : (
         <>
-          <div className="mx-filter-tabs" role="group" aria-label={t('Filtrer les missions')}>
+          <div className="mx-filter-tabs" role="group" aria-label={t('Filtrer les opérations')}>
             {([['all', t('Toutes')], ['running', t('En cours')], ['done', t('Terminées')]] as [Filter, string][]).map(([id, label]) => (
               <button type="button" key={id} aria-pressed={filter === id} className={filter === id ? 'active' : ''} onClick={() => setFilter(id)}>{label}</button>
             ))}
           </div>
           {missions.loading && !missions.data ? <Loading /> : missions.error ? <ErrorNote error={missions.error} onRetry={missions.reload} />
-            : !list.length ? <p className="mx-empty">{t('Aucune mission ici. Dans une conversation, choisis « Suivre en mission » après une recherche.')}</p> : (
+            : !list.length ? <p className="mx-empty">{t('Aucune opération ici. Dans une conversation, choisis « Suivre en opération » après une recherche.')}</p> : (
               <Group>
                 {list.map((m) => {
                   const status = OPERATION_STATUS[m.status]?.label ?? m.status

@@ -55,7 +55,7 @@ export function Profile() {
         <>
           <Group>
             <ListRow icon="credit" accent title={t('Crédits personnels')} detail={creditText} onClick={() => navigate('/settings/credits')} />
-            <ListRow icon="briefcase" title={t('Mes missions')} detail={missions.loading ? '…' : tn(active, '{n} en cours', '{n} en cours')} onClick={() => navigate('/operations')} />
+            <ListRow icon="briefcase" title={t('Mes opérations')} detail={missions.loading ? '…' : tn(active, '{n} en cours', '{n} en cours')} onClick={() => navigate('/operations')} />
             <ListRow icon="bell" title={t('Notifications')} detail={unread ? tn(unread, '{n} nouvelle', '{n} nouvelles') : t('Rien de nouveau')} onClick={() => navigate('/notifications')} />
           </Group>
           <Group>

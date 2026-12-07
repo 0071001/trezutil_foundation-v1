@@ -310,10 +310,10 @@ export function AssistantMessage(p: AssistantProps) {
           <RichText text={turn.text} />
           {interrupted}
           {steps.length > 0 && <ProgressList steps={steps} />}
-          {p.operationId && <Link className="mx-text-action" to={`/operations/${encodeURIComponent(p.operationId)}`}>{t('Voir la mission')} <MIcon name="chevron" size={15} /></Link>}
+          {p.operationId && <Link className="mx-text-action" to={`/operations/${encodeURIComponent(p.operationId)}`}>{t('Voir l’opération')} <MIcon name="chevron" size={15} /></Link>}
           {offers.length > 0 && <OfferResults offers={offers} onOpen={(o) => p.onOpenOffer(turn.id, o, latest)} onCompare={() => p.onCompare(turn.id)} />}
           {!p.operationId && offers.length > 0 && latest && (p.signedIn
-            ? <button type="button" className="mx-text-action" onClick={p.onOpenOperation} disabled={p.openingOperation}>{p.openingOperation ? t('Ouverture…') : t('Suivre en mission')} <MIcon name="chevron" size={15} /></button>
+            ? <button type="button" className="mx-text-action" onClick={p.onOpenOperation} disabled={p.openingOperation}>{p.openingOperation ? t('Ouverture…') : t('Suivre en opération')} <MIcon name="chevron" size={15} /></button>
             : <Link className="mx-text-action" to={p.signInHref}>{t('Se connecter pour suivre')} <MIcon name="chevron" size={15} /></Link>)}
           {extras}
           <div className="message-actions">
