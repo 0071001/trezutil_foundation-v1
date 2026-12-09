@@ -1,0 +1,74 @@
+# Security checks. Policy (docs/security/SECURITY_REMEDIATION_ROADMAP.md):
+#   BLOCKS a merge: a secret in the tree or its history that is not in .gitleaksignore (reviewed), a Go vulnerability the code
+#   actually calls (govulncheck), a HIGH/CRITICAL vulnerability with a fix in the web dependencies or the image's
+#   packages, a failing security test.
+#   REPORTS only: findings in modules the code does not call, and low/medium issues.
+# Few tools on purpose: each one answers a question the tests cannot (known-vulnerable code, committed secrets).
+name: Security
+
+on:
+  push:
+    branches: [main, develop, "security/**", "deploy/**", "fix/**", "audit/**"]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"   # weekly: new advisories appear without any commit
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: gitleaks (tree and history)
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 detect \
+            --source /repo --redact --no-banner --verbose
+
+  go-vulnerabilities:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+      - name: govulncheck (fails only on vulnerabilities the code calls)
+        run: govulncheck ./...
+
+  web-vulnerabilities:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: web/frontend }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pnpm install --frozen-lockfile
+      - name: pnpm audit (production dependencies, high and above)
+        run: pnpm audit --prod --audit-level high
+
+  image-and-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: trivy (repository files: Dockerfile, compose, nginx, dependency manifests)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  security-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Security regression tests (no database needed)
+        run: bash scripts/security/run_tests.sh

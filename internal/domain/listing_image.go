@@ -14,6 +14,12 @@ import (
 // MaxListingImageBytes is the largest photo kept.
 const MaxListingImageBytes = 6 << 20
 
+// Bounds on a picture's size in pixels (a 48-megapixel phone photo is 8000 x 6000).
+const (
+	MaxListingImageSide   = 12000
+	MaxListingImagePixels = 60_000_000
+)
+
 // ErrListingImageNotFound is returned for an unknown photo.
 var ErrListingImageNotFound = errors.New("listing image not found")
 
@@ -33,11 +39,22 @@ func CheckListingImage(data []byte) (string, error) {
 		return "", fmt.Errorf("%w: a photo is at most %d MB", ErrInvalidListingImage, MaxListingImageBytes>>20)
 	}
 	if len(data) > 12 && bytes.Equal(data[:4], []byte("RIFF")) && bytes.Equal(data[8:12], []byte("WEBP")) {
+		// No decoder is linked in, so the container is checked as far as it can be: the RIFF length must match the
+		// file, the first chunk must be one of WebP's, and the size of the file must fit the limit already applied.
+		if !validWebP(data) {
+			return "", fmt.Errorf("%w: not a picture", ErrInvalidListingImage)
+		}
 		return "image/webp", nil
 	}
-	_, format, err := image.DecodeConfig(bytes.NewReader(data))
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return "", fmt.Errorf("%w: not a picture", ErrInvalidListingImage)
+	}
+	// A few kilobytes can declare a picture of billions of pixels: whoever opens it (a browser, our resizer) would
+	// need gigabytes. The photo flow shrinks to ~700 KB, so real photos are far below these bounds.
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > MaxListingImageSide || cfg.Height > MaxListingImageSide ||
+		cfg.Width*cfg.Height > MaxListingImagePixels {
+		return "", fmt.Errorf("%w: the picture is too large in pixels", ErrInvalidListingImage)
 	}
 	switch format {
 	case "jpeg":
@@ -48,4 +65,20 @@ func CheckListingImage(data []byte) (string, error) {
 		return "image/gif", nil
 	}
 	return "", fmt.Errorf("%w: unsupported format", ErrInvalidListingImage)
+}
+
+// validWebP checks the RIFF container: the declared length matches the file and the first chunk is a WebP one.
+func validWebP(data []byte) bool {
+	if len(data) < 20 {
+		return false
+	}
+	declared := int(data[4]) | int(data[5])<<8 | int(data[6])<<16 | int(data[7])<<24
+	if declared+8 != len(data) && declared+9 != len(data) { // a padding byte may follow an odd length
+		return false
+	}
+	switch string(data[12:16]) {
+	case "VP8 ", "VP8L", "VP8X":
+		return true
+	}
+	return false
 }
