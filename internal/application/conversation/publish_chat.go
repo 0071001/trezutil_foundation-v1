@@ -86,6 +86,65 @@ func (p *ConversationProcessor) publishChat(ctx context.Context, conv *domain.Co
 	if cx.Publishing == nil && photo == nil && !starting {
 		return nil, false
 	}
+	// A search or a question passes on to the normal pipeline once the context is saved.
+	pass := func() (*ProcessResult, bool) {
+		_ = p.saveContext(ctx, conv.ID, cx)
+		return nil, false
+	}
+	switch d := cx.Publishing; {
+	case d == nil && photo != nil:
+		// A first photo: sell it, find it, or ask which.
+		caption := strings.TrimSpace(photo[2])
+		switch sells, seeks := photoAsks(caption); {
+		case seeks:
+			if r, handled := p.searchByPhoto(ctx, cx, req, photo[1], caption); handled {
+				return answer(r)
+			}
+			return pass()
+		case !sells:
+			cx.Publishing = &domain.ChatPublishing{Step: pubChoose, Photos: []string{photo[1]}, Title: caption, UpdatedAt: nowUnix()}
+			return answer(p.askPhotoPurpose(cx))
+		}
+	case d != nil && d.Step == pubChoose && photo == nil:
+		switch {
+		case cancelPubRe.MatchString(text):
+			cx.Publishing = nil
+			return answer(p.publishReply(cx, tr(cx.Language, "Alright, I will forget this photo.", "D’accord, j’oublie cette photo.")))
+		case chooseSearchRe.MatchString(text):
+			if r, handled := p.searchByPhoto(ctx, cx, req, firstPhoto(d), d.Title); handled {
+				return answer(r)
+			}
+			return pass()
+		case choosePublishRe.MatchString(text):
+			// Sell it: check the business now, then carry on with the photo and whatever the caption said.
+			target, err := p.publishDesk.Target(ctx, userID)
+			if err != nil {
+				cx.Publishing = nil
+				return answer(p.publishReply(cx, p.publishNoShop(cx, err)))
+			}
+			caption := d.Title
+			d.Step, d.Title, d.UpdatedAt = pubCollect, "", nowUnix()
+			if caption != "" {
+				p.mergeText(d, caption)
+			}
+			return answer(p.publishProgress(ctx, cx, target))
+		case p.publishWants(&domain.ChatPublishing{Step: pubCollect}, text):
+			// Details typed straight away ("Ciment 12 $"): they mean "sell it".
+		default:
+			return nil, false // something else: the photo waits
+		}
+		d.Step = pubCollect
+	case d != nil && d.Step == pubDescribe && photo == nil:
+		if cancelPubRe.MatchString(text) {
+			cx.Publishing = nil
+			return answer(p.publishReply(cx, tr(cx.Language, "Alright.", "D’accord.")))
+		}
+		cx.Publishing = nil
+		if words := searchWords(text); words != "" && !strings.HasSuffix(text, "?") {
+			req.MessageText = tr(cx.Language, "I am looking for ", "je cherche ") + words
+		}
+		return pass()
+	}
 	if cx.Publishing != nil && photo == nil && !starting && !p.publishWants(cx.Publishing, text) {
 		return nil, false // something else: the draft waits, nothing is lost
 	}
@@ -113,7 +172,8 @@ func (p *ConversationProcessor) publishChat(ctx context.Context, conv *domain.Co
 		if len(d.Photos) < maxPublishPhoto {
 			d.Photos = append(d.Photos, photo[1])
 		}
-		text = strings.TrimSpace(photo[2])
+		// "à vendre" says what to do, not what the thing is: it is not its name.
+		text = strings.TrimSpace(captionSellsRe.ReplaceAllString(photo[2], " "))
 	case editPubRe.MatchString(text):
 		d.Step = pubCollect
 		return answer(p.publishReply(cx, tr(cx.Language, "What changes? Write it: “price 45 $”, “title: …”, “description: …”, or send another photo.",
@@ -153,6 +213,15 @@ func (p *ConversationProcessor) publishWants(d *domain.ChatPublishing, text stri
 	f := publishing.Parse(text)
 	return f.Price > 0 || f.Quantity > 0 || (d.Title == "" && f.Title != "" && len(strings.Fields(text)) <= 40 && !strings.HasSuffix(strings.TrimSpace(text), "?"))
 }
+
+func firstPhoto(d *domain.ChatPublishing) string {
+	if len(d.Photos) == 0 {
+		return ""
+	}
+	return d.Photos[0]
+}
+
+func nowUnix() int64 { return time.Now().Unix() }
 
 func (p *ConversationProcessor) mergeText(d *domain.ChatPublishing, text string) {
 	if m := titleLineRe.FindStringSubmatch(text); m != nil {

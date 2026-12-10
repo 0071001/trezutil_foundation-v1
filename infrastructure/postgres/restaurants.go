@@ -64,7 +64,7 @@ func (s *RestaurantStore) Upsert(ctx context.Context, r *domain.Restaurant) erro
 			prep_minutes = EXCLUDED.prep_minutes, min_order_minor = EXCLUDED.min_order_minor, currency = EXCLUDED.currency,
 			pickup_allowed = EXCLUDED.pickup_allowed, latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude, updated_at = NOW()
 		WHERE restaurants.organization_id = EXCLUDED.organization_id`,
-		r.StoreID, r.OrganizationID, r.Accepting, pq.Array(r.Cuisines), r.PrepMinutes, r.MinOrderMinor, r.Currency, r.PickupAllowed, lat, lng)
+		r.StoreID, r.OrganizationID, r.Accepting, textList(r.Cuisines), r.PrepMinutes, r.MinOrderMinor, r.Currency, r.PickupAllowed, lat, lng)
 	if err != nil {
 		return fmt.Errorf("failed to save restaurant: %w", err)
 	}
@@ -339,7 +339,7 @@ func (s *RestaurantStore) SaveDish(ctx context.Context, d domain.Dish) error {
 		WHERE l.id = $1 AND l.store_id = $2 AND l.listing_type = 'food'
 		ON CONFLICT (listing_id) DO UPDATE SET section_id = EXCLUDED.section_id, available = EXCLUDED.available,
 			allergens = EXCLUDED.allergens, prep_minutes = EXCLUDED.prep_minutes, sort = EXCLUDED.sort`,
-		d.ListingID, d.StoreID, section, d.Available, pq.Array(d.Allergens), prep, d.Sort)
+		d.ListingID, d.StoreID, section, d.Available, textList(d.Allergens), prep, d.Sort)
 	if err != nil {
 		return fmt.Errorf("failed to save dish: %w", err)
 	}
@@ -370,4 +370,12 @@ func (s *RestaurantStore) SetDishAvailable(ctx context.Context, storeID, listing
 		return domain.ErrDishNotFound
 	}
 	return err
+}
+
+// textList writes a list column: an empty list, never NULL (the columns are NOT NULL).
+func textList(v []string) interface{} {
+	if v == nil {
+		v = []string{}
+	}
+	return pq.Array(v)
 }

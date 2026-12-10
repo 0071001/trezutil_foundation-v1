@@ -284,7 +284,7 @@ func main() {
 	processor.WithNegotiations(negotiations, listingRepo).WithSupplierDesk(negotiations)
 	waBridge.WithNegotiations(negotiations, postgres.NewNegotiationNoticeStore(db))
 	// Offers published from WhatsApp: a photo and a few lines from a seller become a structured offer, after one yes.
-	publisher := publishing.NewService(listingUseCases, orgRepo, orgRepo, sellerRepo, storeRepo, categoryRepo, postgres.NewListingImageStore(db), publicWebURL())
+	publisher := publishing.NewService(listingUseCases, orgRepo, orgRepo, sellerRepo, storeRepo, categoryRepo, postgres.NewListingImageStore(db), publicWebURL()).WithRestaurants(postgres.NewRestaurantStore(db))
 	processor.WithPublishing(publisher)
 	if media, ok := waSender.(whatsappapp.MediaFetcher); ok {
 		waBridge.WithPhotos(media, publisher)

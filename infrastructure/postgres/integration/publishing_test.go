@@ -83,3 +83,41 @@ func TestPublishing_FromAPhotoAndAFewLines(t *testing.T) {
 		t.Fatal("an incomplete offer was published")
 	}
 }
+
+// What a restaurant publishes by chat is a dish: a food listing, on its menu, with its photo.
+func TestPublishing_ARestaurantsOfferBecomesADishOfItsMenu(t *testing.T) {
+	f := newHotelFixture(t)
+	ctx := context.Background()
+	db := f.db.DB
+	orgs := postgres.NewOrganizationRepository(db)
+	restaurants := postgres.NewRestaurantStore(db)
+	svc := publishing.NewService(f.listings, orgs, orgs, postgres.NewSellerRepository(db), postgres.NewStoreRepository(db),
+		postgres.NewCategoryRepository(db), postgres.NewListingImageStore(db), "https://trezutil.test").WithRestaurants(restaurants)
+	target, err := svc.Target(ctx, hOwnerA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := restaurants.Upsert(ctx, &domain.Restaurant{StoreID: target.StoreID, OrganizationID: target.OrganizationID, Accepting: true, Cuisines: []string{}, PrepMinutes: 20, Currency: "USD"}); err != nil {
+		t.Fatal(err)
+	}
+	url, err := svc.SavePhoto(ctx, hOwnerA, tinyPNG(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cats, err := svc.Categories(ctx)
+	if err != nil || len(cats) == 0 {
+		t.Fatalf("categories: %v", err)
+	}
+	listing, err := svc.Publish(ctx, hOwnerA, target, publishing.Draft{Fields: publishing.Parse("Poulet braisé\n8 $"), Photos: []string{url}, CategoryID: cats[0].ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dishes, err := restaurants.Dishes(ctx, target.StoreID)
+	if err != nil || len(dishes) != 1 {
+		t.Fatalf("menu: %+v %v", dishes, err)
+	}
+	d := dishes[0]
+	if d.ListingID != listing.ID || d.Title != "Poulet braisé" || d.PriceMinor != 800 || d.ImageURL != url || !d.Orderable() {
+		t.Fatalf("dish: %+v", d)
+	}
+}

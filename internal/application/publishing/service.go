@@ -36,6 +36,19 @@ type Service struct {
 	categories  domain.CategoryRepository
 	images      domain.ListingImageStore
 	publicURL   string
+	restaurants Menus
+}
+
+// Menus is what publishing needs to know about restaurants: whether a shop is one, and how to put a dish on its menu.
+type Menus interface {
+	Get(ctx context.Context, storeID string) (*domain.Restaurant, error)
+	SaveDish(ctx context.Context, d domain.Dish) error
+}
+
+// WithRestaurants makes what a restaurant publishes a dish of its menu.
+func (s *Service) WithRestaurants(m Menus) *Service {
+	s.restaurants = m
+	return s
 }
 
 // NewService creates the service. publicURL is the address of the site (photos are served under it).
@@ -168,6 +181,13 @@ func (s *Service) Publish(ctx context.Context, userID string, t *Target, d Draft
 	if d.Service {
 		kind = string(domain.ListingTypeService)
 	}
+	// A restaurant's offer (not a service) is a dish: a food listing, put on its menu once published.
+	dish := false
+	if s.restaurants != nil && !d.Service {
+		if _, err := s.restaurants.Get(ctx, t.StoreID); err == nil {
+			kind, dish = string(domain.ListingTypeFood), true
+		}
+	}
 	model := string(domain.PricingModelFixed)
 	if d.Negotiable {
 		model = string(domain.PricingModelNegotiable)
@@ -192,6 +212,12 @@ func (s *Service) Publish(ctx context.Context, userID string, t *Target, d Draft
 	}
 	if err := s.listings.PublishListing(ctx, userID, listing.ID); err != nil {
 		return listing, err // saved as a draft: the seller finds it in the business space
+	}
+	if dish {
+		// On the menu without a section or options: the restaurant arranges those in its console.
+		if err := s.restaurants.SaveDish(ctx, domain.Dish{ListingID: listing.ID, StoreID: t.StoreID, Available: true}); err != nil {
+			return listing, fmt.Errorf("published, but not added to the menu: %w", err)
+		}
 	}
 	return listing, nil
 }

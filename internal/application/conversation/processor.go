@@ -111,6 +111,7 @@ type ConversationProcessor struct {
 	negotiator         Negotiator
 	deliveryDesk       DeliveryDesk
 	publishDesk        PublishDesk
+	describer   PhotoDescriber
 	listings           ListingReader
 	supplierDesk       SupplierDesk
 }
