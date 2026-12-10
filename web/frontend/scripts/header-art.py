@@ -12,6 +12,8 @@ import pathlib
 GREY = '#8a8f98'
 GREEN = '#2bb673'
 W, H = 640, 160
+# How present the pictures are: 1 is the first version, lower is quieter. One number for all of them.
+STRENGTH = 0.5
 OUT = pathlib.Path(__file__).resolve().parents[1] / 'public' / 'headers'
 
 
@@ -119,7 +121,7 @@ def svg(shapes):
             f'<defs><linearGradient id="f" x1="0" y1="0" x2="1" y2="0"><stop offset="0.35" stop-color="#fff" stop-opacity="0"/>'
             f'<stop offset="0.75" stop-color="#fff" stop-opacity="1"/></linearGradient>'
             f'<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="{W}" height="{H}"><rect width="{W}" height="{H}" fill="url(#f)"/></mask></defs>'
-            f'<g mask="url(#m)">{"".join(shapes)}</g></svg>\n')
+            f'<g mask="url(#m)" opacity="{STRENGTH:g}">{"".join(shapes)}</g></svg>\n')
 
 
 if __name__ == '__main__':
