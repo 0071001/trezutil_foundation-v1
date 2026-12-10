@@ -75,3 +75,16 @@ Pickup orders skip the delivery: `ready` → `picked_up` (pickup code).
 
 ## Not in this module (stated, not forgotten)
 Cash on delivery (decided), scheduled orders for later, group orders, promo codes and loyalty, courier batching, route-based fees (zone fees are used), courier payouts (finance module), disputes (trust roadmap A4).
+
+## State on 2026-12-10 (branch `feature/food-ordering`, not deployed)
+| Journeys | State |
+|---|---|
+| C1–C9, C11 (find, menu, cart with options, checkout, pay, wait, follow, cancel, receive, pickup) | Built: web and API; tests on PostgreSQL (`food_ordering_test.go`) |
+| C10 rate and reorder | **Not built** |
+| C12 WhatsApp | Built (`conversation/food_chat.go`); payment is a **link to the web page**, not a payment inside the chat |
+| R1–R6, R8 (sign-up, menu, hours, orders board, accept/reject, ready) | Built: console and WhatsApp commands. R8 shows recent orders, no takings report |
+| R7 pickup code given to the courier | **Not built** (the courier is not asked for a code at the restaurant) |
+| A1 validation | Built (`/admin/restaurants`) |
+| A2 stuck orders and refunds, A3 review moderation | **Not built**; a refund that fails 20 times is logged (`food_refund_failed`) |
+
+Refunds of refused, unanswered or cancelled orders are sent by the payment service (`FOOD_REFUND_SECONDS`, default 30). The acceptance window is `FOOD_ACCEPT_MINUTES` (default 5). Orders unpaid for 30 minutes are cancelled. Delivery needs zones in the restaurant's currency (none exist in production today) and `HANDOVER_CODE_SECRET`.
