@@ -111,10 +111,11 @@ type ConversationProcessor struct {
 	negotiator         Negotiator
 	deliveryDesk       DeliveryDesk
 	publishDesk        PublishDesk
-	describer   PhotoDescriber
-	foodDesk    FoodDesk
-	foodPhone   func(ctx context.Context, userID string) string
-	automations AutomationDesk
+	describer          PhotoDescriber
+	foodDesk           FoodDesk
+	sellerDesk         SellerDesk
+	foodPhone          func(ctx context.Context, userID string) string
+	automations        AutomationDesk
 	listings           ListingReader
 	supplierDesk       SupplierDesk
 }
@@ -326,7 +327,7 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 	}
 
 	// Asking to negotiate, or a supplier's command, sets aside an action waiting for a yes: nothing of it is done.
-	if cx.HasPendingConfirmation() && ((p.negotiator != nil && startsNegotiation(req.MessageText)) || (p.supplierDesk != nil && startsSupplier(req.MessageText))) {
+	if cx.HasPendingConfirmation() && ((p.negotiator != nil && startsNegotiation(req.MessageText)) || (p.supplierDesk != nil && startsSupplier(req.MessageText)) || (p.sellerDesk != nil && sellerOrderRe.MatchString(req.MessageText))) {
 		dropQuestions(cx)
 	}
 
@@ -339,6 +340,11 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 		} else {
 			return p.handlePendingConfirmation(ctx, conv, cx, req)
 		}
+	}
+
+	// A seller answering one of their paid orders. First: it only takes their own orders' references.
+	if result, handled := p.sellerOrderChat(ctx, conv, cx, req); handled {
+		return result, nil
 	}
 
 	// A supplier answering the price requests of their business.

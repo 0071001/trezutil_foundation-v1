@@ -17,13 +17,13 @@ import (
 	"github.com/trezutil/trezutil/internal/api"
 	"github.com/trezutil/trezutil/internal/application"
 	aiapp "github.com/trezutil/trezutil/internal/application/ai"
+	"github.com/trezutil/trezutil/internal/application/automation"
 	"github.com/trezutil/trezutil/internal/application/availability"
 	"github.com/trezutil/trezutil/internal/application/commerce"
 	"github.com/trezutil/trezutil/internal/application/conversation"
-	"github.com/trezutil/trezutil/internal/application/automation"
 	"github.com/trezutil/trezutil/internal/application/delivery"
-	"github.com/trezutil/trezutil/internal/application/food"
 	"github.com/trezutil/trezutil/internal/application/exchangerate"
+	"github.com/trezutil/trezutil/internal/application/food"
 	"github.com/trezutil/trezutil/internal/application/hotel"
 	"github.com/trezutil/trezutil/internal/application/identity"
 	"github.com/trezutil/trezutil/internal/application/memory"
@@ -33,6 +33,7 @@ import (
 	"github.com/trezutil/trezutil/internal/application/negotiation"
 	"github.com/trezutil/trezutil/internal/application/publishing"
 	"github.com/trezutil/trezutil/internal/application/reservations"
+	"github.com/trezutil/trezutil/internal/application/sellerorders"
 	"github.com/trezutil/trezutil/internal/application/vertical"
 	whatsappapp "github.com/trezutil/trezutil/internal/application/whatsapp"
 	"github.com/trezutil/trezutil/internal/domain"
@@ -333,6 +334,25 @@ func main() {
 			}
 			return ""
 		}})
+		// Every other paid order: the seller is alerted and answers here.
+		sold, err := sellerorders.New(postgres.NewSellerOrderStore(db), delivery.NewOrderFlow(orderUseCases, postgres.NewOrderRepository(db)),
+			food.NewDeliveries(deliveries), delivery.NewMembers(orgRepo, userRepo), sellerorders.Options{
+				Secret: []byte(secret), Phone: userPhone,
+				RemindAfter: time.Duration(common.GetenvInt("SELLER_ORDER_REMINDER_MINUTES", 120)) * time.Minute,
+			})
+		if err != nil {
+			log.Fatalf("conversation-service: seller orders: %v", err)
+		}
+		processor.WithSellerOrders(sold)
+		waBridge.WithSellerNotices(sold)
+		go every(15*time.Second, func(ctx context.Context) {
+			if _, err := sold.Sweep(ctx); err != nil {
+				logger.Warn().Err(err).Msg("paid orders could not be followed")
+			}
+			if _, err := waBridge.NotifySellers(ctx); err != nil {
+				logger.Warn().Err(err).Msg("order notices could not be sent")
+			}
+		})
 		processor.WithFood(foodOrders, userPhone)
 		waBridge.WithFoodNotices(foodOrders)
 		go every(15*time.Second, func(ctx context.Context) {

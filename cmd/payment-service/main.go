@@ -86,6 +86,10 @@ func main() {
 		Locker:       locker,
 	})
 
+	// Orders a seller refused are refunded the same way.
+	go paymentSvc.RunFoodRefunds(context.Background(), postgres.NewSellerOrderStore(db), postgres.NewPaymentRepository(db),
+		time.Duration(common.GetenvInt("FOOD_REFUND_SECONDS", 30))*time.Second)
+
 	// Food orders that will not be served are refunded here, the only service that moves money.
 	go paymentSvc.RunFoodRefunds(context.Background(), postgres.NewFoodOrderStore(db), postgres.NewPaymentRepository(db),
 		time.Duration(common.GetenvInt("FOOD_REFUND_SECONDS", 30))*time.Second)

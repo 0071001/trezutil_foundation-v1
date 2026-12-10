@@ -39,7 +39,7 @@ func (s *PaymentService) RefundDueFoodOrders(ctx context.Context, queue FoodRefu
 		state := domain.RefundDone
 		if err := s.refundOrder(ctx, payments, f.OrganizationID, f.OrderID); err != nil {
 			state = domain.RefundRequested
-			s.logger.Error().Err(err).Str("order_id", f.OrderID).Msg("food order refund not sent yet")
+			s.logger.Error().Err(err).Str("order_id", f.OrderID).Msg("order refund not sent yet")
 		}
 		attempts, err := queue.SettleRefund(ctx, f.OrderID, state)
 		if err != nil {
@@ -49,7 +49,7 @@ func (s *PaymentService) RefundDueFoodOrders(ctx context.Context, queue FoodRefu
 			settled++
 		} else if attempts >= maxFoodRefundAttempts {
 			_, _ = queue.SettleRefund(ctx, f.OrderID, domain.RefundFailed)
-			s.logger.Error().Str("order_id", f.OrderID).Str("event", "food_refund_failed").Msg("a food order refund needs a person")
+			s.logger.Error().Str("order_id", f.OrderID).Str("event", "food_refund_failed").Msg("an order refund needs a person")
 		}
 	}
 	return settled, nil
