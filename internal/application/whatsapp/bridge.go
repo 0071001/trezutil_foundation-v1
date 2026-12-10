@@ -45,6 +45,7 @@ type Bridge struct {
 	negotiations       NegotiationReader
 	negotiationNotices domain.NegotiationNoticeStore
 	deliveryNotices    DeliveryNotices
+	foodNotices     FoodNotices
 	mediaFetcher       MediaFetcher
 	templateSender     TemplateSender
 	templateName       string

@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS food_orders (
     currency        CHAR(3) NOT NULL,
     refund_state    VARCHAR(10) NOT NULL DEFAULT '' CHECK (refund_state IN ('', 'requested', 'done', 'failed')),
     refund_attempts INTEGER NOT NULL DEFAULT 0,
+    notified        VARCHAR(24) NOT NULL DEFAULT '',   -- the last state announced on WhatsApp
     created_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );

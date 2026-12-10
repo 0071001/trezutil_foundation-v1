@@ -32,6 +32,7 @@ type ConversationContext struct {
 	// Publishing is an offer being prepared by a seller in the chat.
 	Publishing *ChatPublishing `json:"publishing,omitempty"`
 	// Shipping is the delivery of an order being chosen in the chat, before its payment.
+	Food *ChatFood `json:"food,omitempty"`
 	Shipping *ChatShipping `json:"shipping,omitempty"`
 	// Checkout is the payment of an order carried on in the chat.
 	Checkout *CheckoutState `json:"checkout,omitempty"`

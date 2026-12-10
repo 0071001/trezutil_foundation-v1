@@ -125,3 +125,12 @@ func (s *FoodOrderStore) SettleRefund(ctx context.Context, orderID, state string
 	}
 	return attempts, err
 }
+
+func (s *FoodOrderStore) ToNotify(ctx context.Context, limit int) ([]domain.FoodOrder, error) {
+	return s.query(ctx, `WHERE notified <> status AND status <> 'awaiting_payment' AND updated_at > NOW() - INTERVAL '1 day' ORDER BY updated_at LIMIT $1`, limit)
+}
+
+func (s *FoodOrderStore) Notified(ctx context.Context, orderID string, status domain.FoodStatus) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE food_orders SET notified = $2 WHERE order_id = $1`, orderID, string(status))
+	return err
+}

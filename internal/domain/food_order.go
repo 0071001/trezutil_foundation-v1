@@ -64,4 +64,7 @@ type FoodOrderRepository interface {
 	RefundsDue(ctx context.Context, limit int) ([]FoodOrder, error)
 	// SettleRefund records what became of a requested refund: done, still requested (one more try counted) or failed.
 	SettleRefund(ctx context.Context, orderID, state string) (attempts int, err error)
+	// ToNotify lists orders whose present state has not been announced; Notified records that it has.
+	ToNotify(ctx context.Context, limit int) ([]FoodOrder, error)
+	Notified(ctx context.Context, orderID string, status FoodStatus) error
 }

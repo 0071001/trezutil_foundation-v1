@@ -3,6 +3,7 @@ package integration
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -258,5 +259,54 @@ func TestFoodOrdering_Journeys(t *testing.T) {
 	exec(t, f.db, `UPDATE restaurants SET min_order_minor = 5000 WHERE store_id = $1`, hStoreA)
 	if _, err := svc.Quote(ctx, cart); !errors.Is(err, domain.ErrFoodNotOrderable) {
 		t.Fatalf("under the minimum: %v", err)
+	}
+
+	// What is announced on WhatsApp: the restaurant learns of a waiting order with the words to answer it; the customer
+	// of a pickup gets the code; each state once.
+	svc.WithContacts(food.Contacts{
+		Customer:   func(context.Context, string) string { return "+243810000001" },
+		Restaurant: func(context.Context, string) string { return "+243810000002" },
+	})
+	exec(t, f.db, `UPDATE restaurants SET min_order_minor = 0 WHERE store_id = $1`, hStoreA)
+	checkout.IdempotencyKey = "food-6"
+	sixth, err := svc.Place(ctx, hGuest, checkout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	drain := func() []food.Notice {
+		t.Helper()
+		var all []food.Notice
+		pending, err := svc.PendingNotices(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range pending {
+			if n.OrderID == sixth.OrderID {
+				all = append(all, n)
+			}
+			if err := svc.NoticeSent(ctx, n); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return all
+	}
+	drain() // earlier orders; an unpaid one says nothing
+	pay(sixth.OrderID)
+	if _, err := svc.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	told := drain()
+	if len(told) != 2 || told[0].Kind != "restaurant" || told[0].Phone != "+243810000002" || !strings.Contains(told[0].Text, "accepter "+food.Ref(sixth.OrderID)) || told[1].Kind != "customer" {
+		t.Fatalf("notices of a waiting order: %+v", told)
+	}
+	if again := drain(); len(again) != 0 {
+		t.Fatalf("announced twice: %+v", again)
+	}
+	mine, err := svc.ForRestaurant(ctx, hOwnerA, food.Ref(sixth.OrderID))
+	if err != nil || mine.OrderID != sixth.OrderID {
+		t.Fatalf("by reference: %v %v", mine, err)
+	}
+	if _, err := svc.ForRestaurant(ctx, hOwnerB, food.Ref(sixth.OrderID)); !errors.Is(err, domain.ErrFoodOrderNotFound) {
+		t.Fatalf("another restaurant resolved the reference: %v", err)
 	}
 }

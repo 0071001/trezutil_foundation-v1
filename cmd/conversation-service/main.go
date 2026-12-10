@@ -21,6 +21,7 @@ import (
 	"github.com/trezutil/trezutil/internal/application/commerce"
 	"github.com/trezutil/trezutil/internal/application/conversation"
 	"github.com/trezutil/trezutil/internal/application/delivery"
+	"github.com/trezutil/trezutil/internal/application/food"
 	"github.com/trezutil/trezutil/internal/application/exchangerate"
 	"github.com/trezutil/trezutil/internal/application/hotel"
 	"github.com/trezutil/trezutil/internal/application/identity"
@@ -311,6 +312,33 @@ func main() {
 		}, publicWebURL())
 		processor.WithDeliveries(deliveries)
 		waBridge.WithDeliveries(deliveries)
+		// Ordering meals on WhatsApp, restaurant answers and notices (the order service runs the timers).
+		foodOrders, err := food.NewOrdering(food.New(postgres.NewRestaurantStore(db), delivery.NewMembers(orgRepo, userRepo)),
+			postgres.NewFoodOrderStore(db), food.NewOrders(orderUseCases, postgres.NewOrderRepository(db)), food.NewDeliveries(deliveries),
+			listingRepo, []byte(secret), time.Duration(common.GetenvInt("FOOD_ACCEPT_MINUTES", 5))*time.Minute)
+		if err != nil {
+			log.Fatalf("conversation-service: food: %v", err)
+		}
+		userPhone := func(ctx context.Context, userID string) string {
+			if u, err := userRepo.FindByID(ctx, userID); err == nil {
+				return u.Phone
+			}
+			return ""
+		}
+		stores := postgres.NewStoreRepository(db)
+		foodOrders.WithContacts(food.Contacts{Customer: userPhone, Restaurant: func(ctx context.Context, storeID string) string {
+			if st, err := stores.FindByID(ctx, storeID); err == nil {
+				return st.Phone
+			}
+			return ""
+		}})
+		processor.WithFood(foodOrders, userPhone)
+		waBridge.WithFoodNotices(foodOrders)
+		go every(15*time.Second, func(ctx context.Context) {
+			if _, err := waBridge.NotifyFood(ctx); err != nil {
+				logger.Warn().Err(err).Msg("food notices could not be sent")
+			}
+		})
 		if tpl := common.Getenv("DELIVERY_WHATSAPP_TEMPLATE", ""); tpl != "" && templateSender != nil {
 			waBridge.WithDeliveryTemplate(templateSender, tpl, common.Getenv("DELIVERY_WHATSAPP_TEMPLATE_LANG", "fr"))
 		} else {

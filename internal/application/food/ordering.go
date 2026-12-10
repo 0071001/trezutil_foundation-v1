@@ -123,6 +123,7 @@ type Ordering struct {
 	secret       []byte
 	acceptWindow time.Duration
 	paymentLimit time.Duration
+	contacts     Contacts
 }
 
 // NewOrdering adds ordering to the restaurant service. secret derives the pickup codes (at least 16 bytes).

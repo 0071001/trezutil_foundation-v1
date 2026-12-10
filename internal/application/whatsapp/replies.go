@@ -196,6 +196,12 @@ func (b *Bridge) photos(ctx context.Context, response *domain.ConversationRespon
 			photos = append(photos, whatsappinfra.OutboundMessage{Type: whatsappinfra.OutboundImage, ImageURL: address, Body: caption})
 		}
 	}
+	// Pictures a flow chose itself (a restaurant's menu), each with its line.
+	if listed, ok := response.Metadata["photos"].([]map[string]string); ok {
+		for _, p := range listed {
+			add(p["url"], p["caption"])
+		}
+	}
 	for i, r := range searchResults(response) {
 		if r.PrimaryMediaURL == nil {
 			continue
