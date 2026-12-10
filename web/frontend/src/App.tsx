@@ -28,6 +28,7 @@ import { BusinessOffers, BusinessStock } from '@/business/Catalogue'
 import { BusinessAnalytics, BusinessCustomers, BusinessFinance } from '@/business/Money'
 import { BusinessSettings, BusinessTeam, BusinessUsage } from '@/business/Company'
 import { BusinessRestaurant } from '@/business/Restaurant'
+import { FoodOrderPage } from '@/food/FoodOrderPage'
 import { NearbyPage } from '@/food/NearbyPage'
 import { RestaurantPage } from '@/food/RestaurantPage'
 import '@/styles/food.css'
@@ -74,6 +75,7 @@ export function AppRoutes() {
         <Route path="business/deliveries" element={<BusinessDeliveries />} />
         <Route path="courier" element={<CourierPage />} />
         <Route path="food" element={<NearbyPage />} />
+        <Route path="food/orders/:orderId" element={<FoodOrderPage />} />
         <Route path="food/:storeId" element={<RestaurantPage />} />
         <Route path="business/restaurant" element={<BusinessRestaurant />} />
         <Route path="business/offers" element={<BusinessOffers />} />

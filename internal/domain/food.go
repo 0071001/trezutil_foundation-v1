@@ -188,8 +188,8 @@ func (g OptionGroup) Validate() error {
 
 // OptionChoice is what the customer picked in one group (ids only: names and prices never come from the client).
 type OptionChoice struct {
-	GroupID   string
-	OptionIDs []string
+	GroupID   string   `json:"group_id"`
+	OptionIDs []string `json:"option_ids"`
 }
 
 // ChosenOption is a choice frozen with its name and price, to be kept on the order line.

@@ -6,4 +6,5 @@ GET /api/v1/sellers
 GET /api/v1/stores
 GET /api/v1/site/content
 GET /api/v1/food/nearby
+POST /api/v1/food/quote
 GET /api/v1/food/restaurants/{store_id}

@@ -21,3 +21,16 @@
 .food-day { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 .food-group { display: grid; gap: 8px; padding-bottom: 10px; border-bottom: 1px dashed rgb(127 127 127 / 30%); }
 .food-preview { width: 160px; height: 160px; object-fit: cover; border-radius: 12px; }
+
+/* Cart, totals and the kitchen board. */
+.food-cart { border: 1px solid rgb(127 127 127 / 25%); border-radius: 16px; padding: 16px; margin-top: 20px; }
+.food-line { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.food-qty { display: inline-flex; gap: 8px; flex: none; }
+.food-qty button { min-width: 44px; min-height: 44px; }
+.food-total { display: grid; gap: 4px; margin: 0; }
+.food-total div { display: flex; justify-content: space-between; }
+.food-total dd { margin: 0; }
+.food-total .strong { font-weight: 700; font-size: 1.1rem; }
+.food-code strong { font-size: 1.6rem; letter-spacing: 0.2em; }
+.food-ticket { border: 1px solid rgb(127 127 127 / 25%); border-radius: 14px; padding: 14px; }
+.food-ticket.awaiting_acceptance { border-width: 2px; border-color: currentColor; }

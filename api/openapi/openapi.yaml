@@ -2351,6 +2351,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /food/quote:
+    post:
+      summary: "Price a cart from the menu (nothing is created)"
+      security: []
+      responses:
+        '200':
+          description: OK
+        '409':
+          description: Cart refused
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/orders:
+    post:
+      summary: "Place the order of a cart (Idempotency-Key required)"
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      summary: "The signed-in customer's food orders"
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/orders/{order_id}:
+    get:
+      summary: "One food order, for its customer or the restaurant"
+      parameters:
+        - {name: order_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/orders/{order_id}/cancel:
+    post:
+      summary: "The customer cancels before acceptance (refunded when paid)"
+      parameters:
+        - {name: order_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/orders/{order_id}/{action}:
+    post:
+      summary: "The restaurant answers: accept, reject, ready or handover"
+      parameters:
+        - {name: order_id, in: path, required: true, schema: {type: string}}
+        - {name: action, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/restaurants/{store_id}/orders:
+    get:
+      summary: "The restaurant's order board"
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerAuth:

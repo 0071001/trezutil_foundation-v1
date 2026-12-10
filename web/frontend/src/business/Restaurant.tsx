@@ -11,6 +11,7 @@ import { t, tx } from '@/lib/i18n'
 import { useAsync } from '@/lib/useAsync'
 import { Badge, Empty, ErrorNote, Loading } from '@/ui/kit'
 import { BusinessPage, Section, Tabs, useAction, type Business } from '@/business/ui'
+import { RestaurantOrders } from '@/business/RestaurantOrders'
 
 /*
  * The restaurant console: the restaurant's card, its opening hours, its menu with photos and options, the sold-out and
@@ -257,12 +258,13 @@ function MenuTab({ business, storeId, data, reload }: { business: Business; stor
   )
 }
 
-type Tab = 'menu' | 'hours' | 'profile'
+type Tab = 'orders' | 'menu' | 'hours' | 'profile'
 
 function Console({ business, storeId }: { business: Business; storeId: string }) {
   // A store without a restaurant profile yet answers "not found": that is the first step, not a failure.
   const state = useAsync(() => foodApi.manage(storeId).catch((err: unknown) => { if (toApiError(err).status === 404) return null; throw err }), [storeId])
-  const [tab, setTab] = useState<Tab>('menu')
+  // Once online, the orders are what the kitchen looks at first.
+  const [chosen, setTab] = useState<Tab | null>(null)
   const action = useAction()
   if (state.error) return <ErrorNote error={state.error} onRetry={state.reload} />
   if (state.data === undefined) return <Loading />
@@ -276,6 +278,7 @@ function Console({ business, storeId }: { business: Business; storeId: string })
     )
   }
   const r = data.restaurant
+  const tab: Tab = chosen ?? (r.status === 'approved' ? 'orders' : 'menu')
   const [label, tone] = STATUS[r.status] ?? STATUS.draft
   return (
     <>
@@ -289,7 +292,8 @@ function Console({ business, storeId }: { business: Business; storeId: string })
       </div>
       {r.review_note && <p className="form-error" role="status">{t('Message de l’équipe : {note}', { note: r.review_note })}</p>}
       {action.error && <ErrorNote error={action.error} />}
-      <Tabs<Tab> value={tab} onChange={setTab} options={[{ id: 'menu', label: t('Menu'), count: data.dishes.length }, { id: 'hours', label: t('Horaires') }, { id: 'profile', label: t('Fiche') }]} />
+      <Tabs<Tab> value={tab} onChange={setTab} options={[{ id: 'orders', label: t('Commandes') }, { id: 'menu', label: t('Menu'), count: data.dishes.length }, { id: 'hours', label: t('Horaires') }, { id: 'profile', label: t('Fiche') }]} />
+      {tab === 'orders' && <RestaurantOrders storeId={storeId} />}
       {tab === 'menu' && <MenuTab business={business} storeId={storeId} data={data} reload={state.reload} />}
       {tab === 'hours' && <Hours storeId={storeId} data={data} saved={state.reload} />}
       {tab === 'profile' && <Profile business={business} storeId={storeId} data={data} saved={state.reload} />}

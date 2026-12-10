@@ -278,3 +278,33 @@ func nullTimeFromPtr(t *int64) sql.NullTime {
 	}
 	return sql.NullTime{Time: toTime(*t), Valid: true}
 }
+
+// ByOrder lists every payment attempt of an order, oldest first (a failed attempt must not hide the captured one).
+func (r *PaymentRepository) ByOrder(ctx context.Context, tenantID, orderID string) ([]*domain.Payment, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, organization_id, order_id, amount_minor, currency, payment_method_type,
+			payment_method_id, provider_id, provider_payment_id, status, idempotency_key,
+			authorized_at, captured_at, cancelled_at, failed_at, failure_reason,
+			refunded_amount_minor, refunded_currency, metadata, version, created_at, updated_at
+		FROM payments WHERE order_id = $1 AND organization_id = $2 ORDER BY created_at
+	`, orderID, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list payments of order: %w", err)
+	}
+	defer rows.Close()
+	var out []*domain.Payment
+	for rows.Next() {
+		var pr paymentRow
+		if err := rows.Scan(
+			&pr.ID, &pr.OrganizationID, &pr.OrderID, &pr.AmountMinor, &pr.Currency,
+			&pr.PaymentMethodType, &pr.PaymentMethodID, &pr.ProviderID, &pr.ProviderPaymentID,
+			&pr.Status, &pr.IdempotencyKey, &pr.AuthorizedAt, &pr.CapturedAt, &pr.CancelledAt,
+			&pr.FailedAt, &pr.FailureReason, &pr.RefundedAmount, &pr.RefundedCurrency,
+			&pr.MetadataJSON, &pr.Version, &pr.CreatedAt, &pr.UpdatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan payment: %w", err)
+		}
+		out = append(out, unmarshalPayment(pr))
+	}
+	return out, rows.Err()
+}

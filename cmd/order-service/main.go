@@ -3,6 +3,7 @@
 package main
 
 import (
+	"time"
 	"context"
 	"log"
 	"net/http"
@@ -83,6 +84,9 @@ func main() {
 	orders := api.NewOrderHandler(orderUseCases)
 	// The delivery engine needs a secret to derive handover codes; without one, orders simply cannot carry a delivery.
 	var deliveryAPI *api.DeliveryHandler
+	// Restaurants (profiles, menus, validation, "near me") work without the delivery secret; ordering needs it.
+	restaurants := food.New(postgres.NewRestaurantStore(db), delivery.NewMembers(orgRepo, userRepo))
+	var foodOrders *food.Ordering
 	if secret := common.Getenv("HANDOVER_CODE_SECRET", ""); len(secret) >= 16 {
 		commission := -1
 		if v := common.Getenv("DELIVERY_COMMISSION_BPS", ""); v != "" {
@@ -97,6 +101,19 @@ func main() {
 		}
 		orders = orders.WithDelivery(svc)
 		deliveryAPI = api.NewDeliveryHandler(svc)
+		foodOrders, err = food.NewOrdering(restaurants, postgres.NewFoodOrderStore(db), food.NewOrders(orderUseCases, orderRepo),
+			food.NewDeliveries(svc), listingRepo, []byte(secret), time.Duration(common.GetenvInt("FOOD_ACCEPT_MINUTES", 5))*time.Minute)
+		if err != nil {
+			log.Fatalf("order-service: food: %v", err)
+		}
+		// Sees payments arrive, expires unanswered orders (their refund follows) and closes delivered ones.
+		go func() {
+			for range time.Tick(15 * time.Second) {
+				if _, err := foodOrders.Sweep(context.Background()); err != nil {
+					logger.Warn().Err(err).Msg("food orders could not be swept")
+				}
+			}
+		}()
 	} else {
 		logger.Warn().Msg("HANDOVER_CODE_SECRET is missing or shorter than 16 characters: the delivery engine is off")
 	}
@@ -119,7 +136,10 @@ func main() {
 	}
 	imageStore := postgres.NewListingImageStore(db)
 	// Restaurants: profiles, menus, validation and "near me" (docs/architecture/FOOD_ORDERING.md).
-	api.NewFoodHandler(food.New(postgres.NewRestaurantStore(db), delivery.NewMembers(orgRepo, userRepo))).Register(mux)
+	api.NewFoodHandler(restaurants).Register(mux)
+	if foodOrders != nil {
+		api.NewFoodOrderHandler(foodOrders).RegisterOrders(mux)
+	}
 	mux.HandleFunc("GET /api/v1/listing-images/{id}", api.ListingImageH(imageStore))
 	mux.HandleFunc("POST /api/v1/listing-images", api.UploadListingImageH(publishing.NewService(listingUseCases, orgRepo, orgRepo, sellerRepo, storeRepo,
 		postgres.NewCategoryRepository(db), imageStore, publicWebURL())))

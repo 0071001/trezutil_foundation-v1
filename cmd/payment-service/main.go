@@ -86,6 +86,10 @@ func main() {
 		Locker:       locker,
 	})
 
+	// Food orders that will not be served are refunded here, the only service that moves money.
+	go paymentSvc.RunFoodRefunds(context.Background(), postgres.NewFoodOrderStore(db), postgres.NewPaymentRepository(db),
+		time.Duration(common.GetenvInt("FOOD_REFUND_SECONDS", 30))*time.Second)
+
 	// Reads recent unanswered payments back from their provider and logs records that disagree. It moves no money and
 	// writes no correction on its own (see trezutil-admin repair-ledger). 0 turns it off.
 	reconciler := &payment.Reconciler{

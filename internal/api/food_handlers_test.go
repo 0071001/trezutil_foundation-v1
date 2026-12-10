@@ -44,3 +44,24 @@ func TestFoodRoutesAnonymousAccess(t *testing.T) {
 		}
 	}
 }
+
+// Pricing a cart is open to visitors; placing, reading and answering an order are not.
+func TestFoodOrderRoutesNeedASignedInCaller(t *testing.T) {
+	mux := http.NewServeMux()
+	(&FoodOrderHandler{FoodHandler: &FoodHandler{}}).RegisterOrders(mux)
+	for _, c := range []struct{ method, path string }{
+		{"POST", "/api/v1/food/orders"},
+		{"GET", "/api/v1/food/orders"},
+		{"GET", "/api/v1/food/orders/o1"},
+		{"POST", "/api/v1/food/orders/o1/cancel"},
+		{"POST", "/api/v1/food/orders/o1/accept"},
+		{"POST", "/api/v1/food/orders/o1/reject"},
+		{"GET", "/api/v1/food/restaurants/s1/orders"},
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(c.method, c.path, strings.NewReader(`{}`)))
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s %s: %d, want 401", c.method, c.path, rec.Code)
+		}
+	}
+}
