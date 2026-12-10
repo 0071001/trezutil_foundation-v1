@@ -194,3 +194,48 @@ func (u *OrderUseCases) CreateAgreedOrder(ctx context.Context, actorID, listingI
 	}
 	return order, nil
 }
+
+// CreatePricedOrder creates an order whose lines were priced in process by a vertical (food: dish plus options), never
+// over HTTP. The caller has checked the offers; the buyer's right to order is checked here. A retry with the same
+// idempotency key returns the same order.
+func (u *OrderUseCases) CreatePricedOrder(ctx context.Context, actorID, organizationID, sellerID, storeID, currency string, items []*domain.OrderItem, idempotencyKey string) (*domain.Order, error) {
+	if actorID == "" || len(items) == 0 {
+		return nil, domain.ErrInsufficientPermissions
+	}
+	if idempotencyKey != "" {
+		if existing, err := u.orderRepo.FindByCustomerIdempotencyKey(ctx, actorID, idempotencyKey); err == nil {
+			return existing, nil
+		} else if !errors.Is(err, domain.ErrOrderNotFound) {
+			return nil, err
+		}
+	}
+	actor, err := u.userRepo.FindByID(ctx, actorID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to find actor: %w", err)
+	}
+	if !u.canCreateOrder(ctx, actor, organizationID) {
+		return nil, domain.ErrInsufficientPermissions
+	}
+	now := time.Now().Unix()
+	order := domain.NewOrder(organizationID, sellerID, actorID, storeID, items, currency, now)
+	snapshot := make([]domain.OrderItem, 0, len(items))
+	for _, it := range items {
+		it.OrderID = order.ID
+		snapshot = append(snapshot, *it)
+	}
+	order.PricingSnapshot = domain.NewPricingSnapshot(snapshot, domain.NewMoney(0, currency), domain.NewMoney(0, currency), now)
+	order.IdempotencyKey = idempotencyKey
+	if err := u.orderRepo.Create(ctx, order); err != nil {
+		if errors.Is(err, domain.ErrIdempotencyConflict) && idempotencyKey != "" {
+			if existing, ferr := u.orderRepo.FindByCustomerIdempotencyKey(ctx, actorID, idempotencyKey); ferr == nil {
+				return existing, nil
+			}
+		}
+		return nil, fmt.Errorf("failed to create order: %w", err)
+	}
+	if u.auditLogger != nil {
+		u.auditLogger.Record(ctx, domain.AuditEntry{ActorID: actorID, Action: "order.created", TargetType: "order", TargetID: order.ID,
+			Metadata: map[string]interface{}{"organization_id": organizationID, "items": len(items), "total_amount": order.TotalAmount}})
+	}
+	return order, nil
+}

@@ -261,6 +261,7 @@ func PriceDish(baseMinor int64, groups []OptionGroup, choices []OptionChoice) (i
 type FoodStatus string
 
 const (
+	FoodAwaitingPayment    FoodStatus = "awaiting_payment"
 	FoodAwaitingAcceptance FoodStatus = "awaiting_acceptance"
 	FoodAccepted           FoodStatus = "accepted"
 	FoodPreparing          FoodStatus = "preparing"
@@ -272,6 +273,7 @@ const (
 )
 
 var foodTransitions = map[FoodStatus][]FoodStatus{
+	FoodAwaitingPayment:    {FoodAwaitingAcceptance, FoodCancelled},
 	FoodAwaitingAcceptance: {FoodAccepted, FoodRejected, FoodExpired, FoodCancelled},
 	FoodAccepted:           {FoodPreparing, FoodCancelled},
 	FoodPreparing:          {FoodReady},

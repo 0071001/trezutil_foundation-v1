@@ -69,6 +69,9 @@ type OrderItem struct {
 	UnitPrice  Money
 	TotalPrice Money
 	SnapshotAt int64
+	// Options and Note describe how a dish was ordered; the unit price already includes the options.
+	Options []ChosenOption `json:",omitempty"`
+	Note    string         `json:",omitempty"`
 }
 
 // NewOrderItem creates a new OrderItem with calculated total price.
