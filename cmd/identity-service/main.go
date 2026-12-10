@@ -176,6 +176,8 @@ func main() {
 	mux.HandleFunc("GET /api/v1/admin/orders", admin.OrdersH())
 	mux.HandleFunc("GET /api/v1/admin/reservations", admin.ReservationsH())
 	mux.HandleFunc("GET /api/v1/admin/organizations", admin.OrganizationsH())
+	// Negotiations, read only: no amount of the buyer's mandate, no phone number, no message text.
+	api.NewAdminNegotiationHandler(adminRepo, userRepo).Register(mux)
 	// Seller workspace read models (money, customers, fulfilment, availability, usage, integrations) and team.
 	consoleRepo := postgres.NewConsoleRepository(db)
 	console := api.NewConsoleHandler(consoleRepo, userRepo, orgRepo).WithTeam(team, orgUseCases)

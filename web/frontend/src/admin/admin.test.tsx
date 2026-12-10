@@ -82,3 +82,30 @@ describe('Control Center', () => {
     expect(calls.find((c) => c.path.includes('/review'))!.body).toMatchObject({ decision: 'verify' })
   })
 })
+
+describe('Control Center negotiations', () => {
+  const line = {
+    id: 'neg-1', title: 'Ciment 100 sacs', status: 'negotiating', currency: 'USD', quantity: 100, buyer_name: 'Marie Kalala', suppliers: 2, answered: 1,
+    best_unit_minor: 1100, order_id: '', deadline: '2026-12-12T10:00:00Z', created_at: '2026-12-10T10:00:00Z',
+  }
+  const detail = {
+    ...line, max_rounds: 3, auto_counter: true,
+    participants: [{ id: 'p-1', supplier_name: 'Dépôt Limete', listing_title: 'Ciment 50 kg', status: 'invited', list_unit_minor: 1200, round: 1, last_activity_at: '2026-12-10T10:00:00Z' }],
+    offers: [], events: [{ participant_id: 'p-1', actor: 'system', kind: 'request.sent', created_at: '2026-12-10T10:00:00Z' }],
+    messages: [{ participant_id: 'p-1', channel: 'whatsapp', state: 'failed', attempts: 3, created_at: '2026-12-10T10:00:00Z' }],
+  }
+
+  it('lists negotiations and opens one, with nothing to change', async () => {
+    const { calls } = staffRoutes({
+      'GET /admin/negotiations': () => ({ body: { items: [line], total: 1, page: 1, page_size: 20 } }),
+      'GET /admin/negotiations/neg-1': () => ({ body: detail }),
+    })
+    renderAt('/admin/negotiations')
+    expect(await screen.findByText('1 sur 2')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Ciment 100 sacs' }))
+    expect(await screen.findByRole('heading', { name: 'Ciment 100 sacs' })).toBeInTheDocument()
+    expect(screen.getByText('Échec')).toBeInTheDocument()
+    expect(screen.getByText('Demande envoyée au fournisseur')).toBeInTheDocument()
+    expect(calls.filter((c) => c.path.startsWith('/admin/negotiations') && c.method !== 'GET')).toEqual([])
+  })
+})
