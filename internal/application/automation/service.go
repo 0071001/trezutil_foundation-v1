@@ -37,7 +37,7 @@ type Service struct {
 	every   time.Duration // how often a rule is looked at
 }
 
-// New creates the service; webURL is used in the links of the messages.
+// New creates the service; webURL is where a person manages their rules.
 func New(repo domain.AutomationRepository, members Members, stores Stores, webURL string) *Service {
 	return &Service{repo: repo, members: members, stores: stores, webURL: strings.TrimRight(webURL, "/"), now: time.Now,
 		loc: domain.RestaurantLocation(), every: 5 * time.Minute}
@@ -220,11 +220,7 @@ func (s *Service) evaluate(ctx context.Context, a domain.Automation, now time.Ti
 			fresh++
 			state.Told = append(state.Told, o.ListingID)
 			if len(lines) < maxShown {
-				line := fmt.Sprintf("• %s — %s", o.Title, money(o.PriceMin, o.Currency))
-				if s.webURL != "" {
-					line += " " + s.webURL + "/?q=" + strings.ReplaceAll(o.Title, " ", "+")
-				}
-				lines = append(lines, line)
+				lines = append(lines, fmt.Sprintf("• %s — %s", o.Title, money(o.PriceMin, o.Currency)))
 			}
 		}
 		if fresh == 0 {
@@ -234,6 +230,11 @@ func (s *Service) evaluate(ctx context.Context, a domain.Automation, now time.Ti
 			state.Told = state.Told[len(state.Told)-maxRemembered:]
 		}
 		text := fmt.Sprintf("🔔 Alerte « %s » à moins de %s : %d offre(s).\n%s", a.Params.Query, money(a.Params.MaxMinor, a.Params.Currency), fresh, strings.Join(lines, "\n"))
+		// Writing an offer's name back finds it in the conversation; the page manages the alerts.
+		text += "\nÉcrivez le nom d’une offre pour la voir et l’acheter."
+		if s.webURL != "" {
+			text += "\nGérer vos alertes : " + s.webURL + "/automations"
+		}
 		return state, text, nil
 	case domain.AutomationStockAlert:
 		low, err := s.repo.LowStock(ctx, a.OrganizationID, a.Params.Threshold)
