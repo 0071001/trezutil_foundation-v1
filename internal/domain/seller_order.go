@@ -71,3 +71,12 @@ type ChatSellerOrder struct {
 	Ask string `json:"ask"`
 	At  int64  `json:"at"`
 }
+
+// ChatSignup is a registration carried on in the chat.
+type ChatSignup struct {
+	Step     string `json:"step"`
+	Business string `json:"business,omitempty"`
+	Area     string `json:"area,omitempty"`
+	Activity string `json:"activity,omitempty"`
+	At       int64  `json:"at"`
+}

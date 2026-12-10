@@ -60,6 +60,14 @@ func (s *SupplierOnboardingStore) Create(ctx context.Context, app *domain.Suppli
 		app.ApplicantID, app.OrganizationID, string(sellerType), app.DisplayName, app.Description, app.Phone, app.Email); err != nil {
 		return fmt.Errorf("create seller profile: %w", err)
 	}
+	// A shop from the start: without one the new supplier could not publish anything.
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO stores (organization_id, name, slug, phone, email, country, province, city, address, status)
+		VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, NULLIF($7, ''), NULLIF($8, ''), NULLIF($9, ''), 'active')`,
+		app.OrganizationID, app.DisplayName, domain.ShopSlug(app.DisplayName), app.Phone, app.Email, app.Country,
+		app.Province, app.City, app.Address); err != nil {
+		return fmt.Errorf("open the shop: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO user_roles (user_id, role_id) SELECT $1, id FROM roles WHERE name = 'seller'
 		ON CONFLICT DO NOTHING`, app.ApplicantID); err != nil {

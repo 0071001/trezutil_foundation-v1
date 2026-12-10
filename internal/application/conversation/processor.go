@@ -114,6 +114,7 @@ type ConversationProcessor struct {
 	describer          PhotoDescriber
 	foodDesk           FoodDesk
 	sellerDesk         SellerDesk
+	signupDesk SignupDesk
 	foodPhone          func(ctx context.Context, userID string) string
 	automations        AutomationDesk
 	listings           ListingReader
@@ -327,7 +328,7 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 	}
 
 	// Asking to negotiate, or a supplier's command, sets aside an action waiting for a yes: nothing of it is done.
-	if cx.HasPendingConfirmation() && ((p.negotiator != nil && startsNegotiation(req.MessageText)) || (p.supplierDesk != nil && startsSupplier(req.MessageText)) || (p.sellerDesk != nil && sellerOrderRe.MatchString(req.MessageText))) {
+	if cx.HasPendingConfirmation() && ((p.negotiator != nil && startsNegotiation(req.MessageText)) || (p.supplierDesk != nil && startsSupplier(req.MessageText)) || (p.sellerDesk != nil && sellerOrderRe.MatchString(req.MessageText)) || (p.signupDesk != nil && startsSignup(req.MessageText))) {
 		dropQuestions(cx)
 	}
 
@@ -344,6 +345,11 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 
 	// A seller answering one of their paid orders. First: it only takes their own orders' references.
 	if result, handled := p.sellerOrderChat(ctx, conv, cx, req); handled {
+		return result, nil
+	}
+
+	// Registering as a buyer or a supplier. Before publishing: its answers are names and places, not offers.
+	if result, handled := p.signupChat(ctx, conv, cx, req); handled {
 		return result, nil
 	}
 

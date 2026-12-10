@@ -31,6 +31,8 @@ type ConversationContext struct {
 	SupplierDesk *ChatSupplierDesk `json:"supplier_desk,omitempty"`
 	// Publishing is an offer being prepared by a seller in the chat.
 	Publishing *ChatPublishing `json:"publishing,omitempty"`
+	// Signup is a registration carried on in the chat.
+	Signup *ChatSignup `json:"signup,omitempty"`
 	// SellerOrder is the question put to a seller about one of their orders.
 	SellerOrder *ChatSellerOrder `json:"seller_order,omitempty"`
 	// Shipping is the delivery of an order being chosen in the chat, before its payment.

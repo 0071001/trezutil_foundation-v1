@@ -256,6 +256,14 @@ func (p *ConversationProcessor) mergeText(d *domain.ChatPublishing, text string)
 }
 
 func (p *ConversationProcessor) publishNoShop(cx *domain.ConversationContext, err error) string {
+	if p.signupDesk != nil { // registration happens here, no need to leave the chat
+		if err == publishing.ErrNoShop {
+			return tr(cx.Language, "Your business has no shop yet: write “créer ma boutique”, then send your photo again.", "Votre entreprise n’a pas encore de boutique : écrivez « créer ma boutique », puis renvoyez votre photo.")
+		}
+		if err == publishing.ErrNotSupplier {
+			return tr(cx.Language, "To publish offers, register your business here: write “devenir fournisseur”.", "Pour publier des offres, inscrivez votre entreprise ici même : écrivez « devenir fournisseur ».")
+		}
+	}
 	link := ""
 	if p.webURL != "" {
 		link = " " + p.webURL + "/supplier"

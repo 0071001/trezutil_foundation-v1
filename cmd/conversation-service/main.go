@@ -34,6 +34,8 @@ import (
 	"github.com/trezutil/trezutil/internal/application/publishing"
 	"github.com/trezutil/trezutil/internal/application/reservations"
 	"github.com/trezutil/trezutil/internal/application/sellerorders"
+	"github.com/trezutil/trezutil/internal/application/signup"
+	"github.com/trezutil/trezutil/internal/application/supplieronboarding"
 	"github.com/trezutil/trezutil/internal/application/vertical"
 	whatsappapp "github.com/trezutil/trezutil/internal/application/whatsapp"
 	"github.com/trezutil/trezutil/internal/domain"
@@ -289,6 +291,9 @@ func main() {
 	// Offers published from WhatsApp: a photo and a few lines from a seller become a structured offer, after one yes.
 	publisher := publishing.NewService(listingUseCases, orgRepo, orgRepo, sellerRepo, storeRepo, categoryRepo, postgres.NewListingImageStore(db), publicWebURL()).WithRestaurants(postgres.NewRestaurantStore(db))
 	processor.WithPublishing(publisher)
+	// Registering as a buyer or a supplier, in the chat.
+	processor.WithSignup(signup.New(userRepo, orgRepo, orgRepo, storeRepo, application.NewStoreUseCases(storeRepo, orgRepo, userRepo, auditLog),
+		supplieronboarding.NewService(postgres.NewSupplierOnboardingStore(db), orgRepo, userRepo, auditLog)))
 	if media, ok := waSender.(whatsappapp.MediaFetcher); ok {
 		waBridge.WithPhotos(media, publisher)
 	}
