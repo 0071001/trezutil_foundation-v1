@@ -1,6 +1,26 @@
 /* English translations. The key is the French source text used in the code (see lib/i18n.tsx). */
 
 export const en: Record<string, string> = {
+  // automations
+  "Me prévenir quand « {query} » est à moins de {amount}": "Tell me when \"{query}\" is under {amount}",
+  "Me prévenir quand un stock tombe à {n} ou moins": "Tell me when a stock falls to {n} or less",
+  "Remettre le menu en vente chaque jour à {hour} h": "Put the menu back on sale every day at {hour}:00",
+  "Alerte de prix": "Price alert",
+  "Ce que je cherche": "What I am looking for",
+  "ciment, riz 25 kg…": "cement, 25 kg rice…",
+  "Prix maximum": "Highest price",
+  "Créer l’alerte": "Create the alert",
+  "Stock bas (mon entreprise)": "Low stock (my business)",
+  "Me prévenir à partir de": "Tell me from",
+  "Un plat dont le stock tombe à zéro est marqué « épuisé » tout seul.": "A dish whose stock reaches zero is marked \"sold out\" by itself.",
+  "Menu du jour (restaurant)": "Daily menu (restaurant)",
+  "Remettre tous les plats en vente à (heure)": "Put every dish back on sale at (hour)",
+  "Aucune automatisation": "No automation",
+  "Crée une alerte ci-dessous : Trezutil surveille pour toi.": "Create an alert below: Trezutil watches for you.",
+  "Dernier message : {date}": "Last message: {date}",
+  "Supprimer cette automatisation ?": "Delete this automation?",
+  "Les messages arrivent sur WhatsApp. Aucune automatisation ne dépense ton argent.": "Messages arrive on WhatsApp. No automation spends your money.",
+  "Tes automatisations sont liées à ton compte.": "Your automations belong to your account.",
   // food orders
   "Choisis : {list}": "Choose: {list}",
   "Ajouter": "Add",

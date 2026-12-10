@@ -21,7 +21,7 @@ import (
 var spaRoutes = map[string]bool{
 	"": true, "login": true, "suivi": true, "voice": true, "legal": true, "admin": true, "c": true, "operations": true,
 	"purchases": true, "suppliers": true, "supplier": true, "business": true, "courier": true, "negotiations": true,
-	"overview": true, "profile": true, "search": true, "notifications": true, "confirmed": true, "settings": true, "food": true,
+	"overview": true, "profile": true, "search": true, "notifications": true, "confirmed": true, "settings": true, "food": true, "automations": true,
 }
 
 // noindexRoutes are the app's private screens: accounts, conversations, orders, negotiations, the business space,
@@ -30,7 +30,7 @@ var spaRoutes = map[string]bool{
 var noindexRoutes = map[string]bool{
 	"login": true, "suivi": true, "voice": true, "admin": true, "c": true, "operations": true, "purchases": true,
 	"suppliers": true, "supplier": true, "business": true, "courier": true, "negotiations": true, "overview": true,
-	"profile": true, "search": true, "notifications": true, "confirmed": true, "settings": true, "food": true,
+	"profile": true, "search": true, "notifications": true, "confirmed": true, "settings": true, "food": true, "automations": true,
 }
 
 func firstSegment(urlPath string) string {

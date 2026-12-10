@@ -76,7 +76,7 @@ describe('the mobile layout', () => {
     for (const name of ['Vue d’ensemble', 'Opérations', 'Négociations', 'Achats et commandes', 'Réservations et organisation', 'Fournisseurs', 'Alertes et opportunités']) {
       expect(within(menu).getByRole('button', { name: new RegExp(name) })).toBeInTheDocument()
     }
-    expect(within(menu).getByText('Automatisations').closest('[aria-disabled]')).toHaveAttribute('aria-disabled', 'true')
+    expect(within(menu).getByRole('button', { name: /Automatisations/ })).toBeEnabled()
     expect(within(drawer).getByRole('button', { name: 'Paramètres' })).toBeInTheDocument()
     await userEvent.click(await within(drawer).findByRole('button', { name: 'Compte : Jean Mukendi' }))
     for (const name of ['Mon profil', 'Crédits et usage', 'Devenir fournisseur', 'Informations légales', 'Changer de compte', 'Se déconnecter']) {

@@ -20,6 +20,7 @@ import (
 	"github.com/trezutil/trezutil/internal/application/availability"
 	"github.com/trezutil/trezutil/internal/application/commerce"
 	"github.com/trezutil/trezutil/internal/application/conversation"
+	"github.com/trezutil/trezutil/internal/application/automation"
 	"github.com/trezutil/trezutil/internal/application/delivery"
 	"github.com/trezutil/trezutil/internal/application/food"
 	"github.com/trezutil/trezutil/internal/application/exchangerate"
@@ -375,6 +376,22 @@ func main() {
 	mux.HandleFunc("/api/v1/packs/", packRoutes)
 	mux.HandleFunc("GET /api/v1/webhooks/whatsapp", api.VerifySubscriptionH(common.Getenv("WHATSAPP_VERIFY_TOKEN", "")))
 	// Message statuses say whether a sign-in code (sent by identity-service) really arrived.
+	// Automations: price alerts, low stock, the daily menu reset. This service runs them: it can write on WhatsApp.
+	automations := automation.New(postgres.NewAutomationStore(db), delivery.NewMembers(orgRepo, userRepo), postgres.NewRestaurantStore(db), publicWebURL())
+	processor.WithAutomations(automations)
+	api.NewAutomationHandler(automations).Register(mux)
+	go every(time.Minute, func(ctx context.Context) {
+		if _, err := automations.Run(ctx, func(ctx context.Context, m automation.Message) error {
+			u, err := userRepo.FindByID(ctx, m.UserID)
+			if err != nil {
+				return err
+			}
+			return waBridge.Notice(ctx, u.Phone, m.Text)
+		}); err != nil {
+			logger.Warn().Err(err).Msg("automations could not be run")
+		}
+	})
+
 	mux.HandleFunc("POST /api/v1/webhooks/whatsapp", api.WithDeliveryStatuses(waAdapter,
 		identity.NewDeliveryTracker(postgres.NewOTPChallengeRepository(db), logger), waHandler.WebhookH))
 	mux.Handle("GET /metrics", observability.MetricsHandler())

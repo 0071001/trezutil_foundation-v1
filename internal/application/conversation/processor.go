@@ -114,6 +114,7 @@ type ConversationProcessor struct {
 	describer   PhotoDescriber
 	foodDesk    FoodDesk
 	foodPhone   func(ctx context.Context, userID string) string
+	automations AutomationDesk
 	listings           ListingReader
 	supplierDesk       SupplierDesk
 }
@@ -347,6 +348,11 @@ func (p *ConversationProcessor) dispatch(ctx context.Context, conv *domain.Conve
 
 	// A seller preparing an offer: photos and a few lines, then one yes.
 	if result, handled := p.publishChat(ctx, conv, cx, req); handled {
+		return result, nil
+	}
+
+	// Price alerts set, listed and removed by writing.
+	if result, handled := p.automationChat(ctx, conv, cx, req); handled {
 		return result, nil
 	}
 

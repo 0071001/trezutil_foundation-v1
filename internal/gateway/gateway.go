@@ -110,6 +110,7 @@ func (g *Gateway) routes() []apiRoute {
 		{"/api/v1/fulfillments", "commerce"},
 		{"/api/v1/delivery", "commerce"},
 		{"/api/v1/food", "commerce"},
+		{"/api/v1/automations", "conversation"},
 		{"/api/v1/listing-images", "commerce"},
 	}
 }

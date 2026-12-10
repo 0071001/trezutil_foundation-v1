@@ -2,6 +2,7 @@ package whatsapp
 
 import (
 	"context"
+	"errors"
 
 	"github.com/trezutil/trezutil/internal/application/food"
 	whatsappinfra "github.com/trezutil/trezutil/internal/infrastructure/whatsapp"
@@ -73,4 +74,19 @@ func (b *Bridge) NotifyFood(ctx context.Context) (int, error) {
 		delete(b.failedNotices, "done:food:"+n.Kind+":"+n.OrderID+":"+string(n.Status))
 	}
 	return sent, nil
+}
+
+// Notice sends one message a person asked for (an automation), as the delivery template when the free message is
+// refused outside WhatsApp's 24 hours.
+func (b *Bridge) Notice(ctx context.Context, phone, text string) error {
+	if b.sender == nil || phone == "" {
+		return errors.New("no way to write to this person")
+	}
+	err := b.sender.SendOutbound(ctx, phone, []whatsappinfra.OutboundMessage{{Type: "text", Text: text}})
+	if err != nil && b.templateSender != nil {
+		if _, terr := b.templateSender.SendTemplate(ctx, phone, b.templateName, b.templateLang, []string{text}); terr == nil {
+			return nil
+		}
+	}
+	return err
 }

@@ -24,7 +24,7 @@ export function commercialMenu({ supplier, activeOperations, onAlerts, alerts = 
     { icon: 'building', label: t('Fournisseurs'), to: '/suppliers' },
     // A supplier answers price requests and publishes its offers.
     ...(supplier ? [{ icon: 'handshake', label: t('Demandes de prix'), to: '/supplier/requests' }, { icon: 'layers', label: t('Mes offres'), to: '/supplier/offers' }] as CommercialItem[] : []),
-    { icon: 'refresh', label: t('Automatisations'), soon: true },
+    { icon: 'refresh', label: t('Automatisations'), to: '/automations' },
     { icon: 'bell', label: t('Alertes et opportunités'), action: onAlerts, count: alerts },
   ]
 }
