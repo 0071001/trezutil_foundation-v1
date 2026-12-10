@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Trezutil — Kit de terrain</title>
+<style>
+  @page { size: A4; margin: 0; }
+  :root { --ink: #111; --grey: #5b6068; --line: #d9dce1; --soft: #f5f6f8; --green: #2bb673; --green-dark: #136a42; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 11pt/1.45 "Segoe UI", Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 210mm; height: 297mm; padding: 15mm 16mm; page-break-after: always; overflow: hidden; display: flex; flex-direction: column; }
+  .page:last-child { page-break-after: auto; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8mm; }
+  header img { height: 9mm; }
+  header span { color: var(--grey); font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; }
+  h1 { font-size: 30pt; line-height: 1.1; margin: 0 0 4mm; letter-spacing: -.02em; }
+  h2 { font-size: 16pt; margin: 0 0 4mm; }
+  h3 { font-size: 11.5pt; margin: 4mm 0 1.5mm; color: var(--green-dark); }
+  p { margin: 0 0 2.5mm; }
+  .lede { font-size: 14pt; color: var(--grey); margin-bottom: 7mm; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; margin-bottom: 7mm; }
+  .step { border: 1px solid var(--line); border-radius: 4mm; padding: 5mm; }
+  .step b { display: inline-flex; width: 9mm; height: 9mm; border-radius: 50%; background: var(--green); color: #fff; align-items: center; justify-content: center; margin-bottom: 3mm; }
+  .step strong { display: block; font-size: 12.5pt; margin-bottom: 1.5mm; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-bottom: 6mm; }
+  .box { background: var(--soft); border-radius: 4mm; padding: 5mm; }
+  ul { margin: 0; padding-left: 5mm; }
+  li { margin-bottom: 1.2mm; }
+  .cta { margin-top: auto; background: var(--ink); color: #fff; border-radius: 4mm; padding: 6mm 7mm; }
+  .cta strong { font-size: 19pt; display: block; margin: 1mm 0; }
+  .cta .green { color: var(--green); }
+  .fill { display: inline-block; min-width: 38mm; border-bottom: 1px dashed currentColor; }
+  .msg { border: 1px solid var(--line); border-left: 1.4mm solid var(--green); border-radius: 2mm; padding: 2.6mm 3.5mm; margin-bottom: 1mm; font-size: 10.3pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.3pt; }
+  td, th { border: 1px solid var(--line); padding: 2.2mm 2.8mm; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  .field { border-bottom: 1px solid var(--line); height: 9.4mm; display: flex; align-items: flex-end; padding-bottom: 1mm; color: var(--grey); font-size: 9.5pt; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 7mm; }
+  .check { display: inline-block; width: 3.6mm; height: 3.6mm; border: 1px solid var(--ink); border-radius: .6mm; margin-right: 2mm; vertical-align: -0.4mm; }
+  .small { font-size: 9pt; color: var(--grey); }
+</style>
+</head>
+<body>
+
+<!-- 1. Affiche à laisser au vendeur -->
+<section class="page">
+  <header><img src="../../web/frontend/public/brand/trezutil-logo.png" alt="trezutil"><span>Pour les vendeurs et les restaurants</span></header>
+  <h1>Vendez avec une photo.<br>Sur WhatsApp.</h1>
+  <p class="lede">Aucune application à installer. Vous envoyez, Trezutil met en forme et publie.</p>
+
+  <div class="steps">
+    <div class="step"><b>1</b><strong>Envoyez une photo</strong>Avec le nom et le prix. Par exemple : « Ciment 50 kg, 12 $, stock 40 ».</div>
+    <div class="step"><b>2</b><strong>Dites « oui »</strong>Trezutil vous montre l’annonce. Rien n’est publié sans votre accord.</div>
+    <div class="step"><b>3</b><strong>Recevez des commandes</strong>Le client commande et paie en ligne.</div>
+  </div>
+
+  <div class="two">
+    <div class="box">
+      <strong>Vous vendez des produits ou des services</strong>
+      <ul>
+        <li>Votre catalogue en ligne</li>
+        <li>Les demandes de prix des acheteurs</li>
+        <li>Une alerte quand votre stock baisse</li>
+      </ul>
+    </div>
+    <div class="box">
+      <strong>Vous tenez un restaurant</strong>
+      <ul>
+        <li>Votre menu avec photos et choix</li>
+        <li>Chaque commande payée arrive sur WhatsApp : « accepter » ou « refuser »</li>
+        <li>Les clients proches vous trouvent</li>
+        <li>Retrait sur place, ou livraison dans les zones ouvertes</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box">
+    <strong>Offre pionnier :</strong> <span class="fill"></span><br>
+    <strong>Notre part sur vos ventes :</strong> <span class="fill"></span><br>
+    <strong>Votre argent vous est reversé :</strong> <span class="fill"></span> par mobile money.
+  </div>
+
+  <div class="cta">
+    Écrivez-nous sur WhatsApp
+    <strong>+243 803 390 613</strong>
+    ou inscrivez votre entreprise sur <span class="green">trezutil.com/supplier</span>
+  </div>
+</section>
+
+<!-- 2. Messages WhatsApp -->
+<section class="page">
+  <header><img src="../../web/frontend/public/brand/trezutil-logo.png" alt="trezutil"><span>Messages WhatsApp</span></header>
+  <h2>À copier, à adapter, jamais en masse</h2>
+  <p class="small">Écrivez à une personne à la fois, avec son prénom. N’écrivez pas à quelqu’un qui a demandé à ne plus être contacté.</p>
+
+  <h3>Vous connaissez la personne</h3>
+  <div class="msg">Bonjour [Prénom] 👋 C’est [Votre nom]. Je travaille sur Trezutil : on publie vos articles à partir d’une photo, et les clients commandent en ligne. Je peux passer 10 minutes [jour] pour publier trois de vos produits avec vous ?</div>
+
+  <h3>Un vendeur qui publie ses statuts</h3>
+  <div class="msg">Bonjour [Prénom], j’ai vu vos [articles] en statut. Les statuts disparaissent après 24 h. Avec Trezutil, la même photo devient une annonce qui reste, avec le prix. Voulez-vous essayer avec un seul article ?</div>
+
+  <h3>Un restaurant</h3>
+  <div class="msg">Bonjour [Prénom], votre [plat] a l’air excellent. Avec Trezutil, les clients voient votre menu en photos, paient en ligne, et vous répondez « accepter » sur WhatsApp. Je peux vous montrer à [heure creuse] ?</div>
+
+  <h3>Vous avez un acheteur (le plus efficace)</h3>
+  <div class="msg">Bonjour [Prénom], quelqu’un cherche [article, quantité] à [commune]. En avez-vous ? Si oui, envoyez-moi une photo et votre prix.</div>
+
+  <h3>Relance, 2 jours après</h3>
+  <div class="msg">Bonjour [Prénom], je reviens vers vous comme promis. Envoyez-moi juste une photo et un prix, je m’occupe du reste.</div>
+
+  <h3>Dernière relance, une semaine après</h3>
+  <div class="msg">Bonjour [Prénom], je ne veux pas vous déranger. Si ce n’est pas le moment, aucun souci : répondez « plus tard » et je vous recontacte le mois prochain, ou « non » et je m’arrête là.</div>
+
+  <h3>Après la première annonce</h3>
+  <div class="msg">C’est en ligne ✅ Partagez-la à vos clients habituels. Un conseil : une photo claire, de jour, avec un seul article, se vend mieux.</div>
+
+  <h3>Après la première vente</h3>
+  <div class="msg">Bravo pour votre première vente 🎉 Votre argent vous sera reversé [délai]. Connaissez-vous un voisin ou un confrère qui aimerait vendre aussi ?</div>
+</section>
+
+<!-- 3. Aide-mémoire de l'agent -->
+<section class="page">
+  <header><img src="../../web/frontend/public/brand/trezutil-logo.png" alt="trezutil"><span>Aide-mémoire — usage interne</span></header>
+  <h2>La visite en 10 minutes</h2>
+  <ul>
+    <li><strong>Écouter d’abord :</strong> comment vendez-vous aujourd’hui ? Qu’est-ce qui vous fait perdre des ventes ?</li>
+    <li><strong>Montrer avec leur téléphone :</strong> une photo d’un de leurs articles envoyée au +243 803 390 613, puis « 1 » pour publier, le nom, le prix, « oui ».</li>
+    <li><strong>L’inscription d’entreprise</strong> est nécessaire pour publier : faites-la avec eux sur trezutil.com/supplier.</li>
+    <li><strong>Repartir avec</strong> trois articles en ligne et la fiche remplie.</li>
+  </ul>
+
+  <h3>Les objections</h3>
+  <table>
+    <tr><th>On vous dit</th><th>Vous répondez</th></tr>
+    <tr><td>« Je n’ai pas le temps. »</td><td>« Une photo et une ligne. Je fais les trois premières avec vous. »</td></tr>
+    <tr><td>« Et mon argent ? »</td><td>La règle de reversement exacte, avec le délai. Le vendeur voit dans « Finances » ce qui lui est dû et ce qui a été payé.</td></tr>
+    <tr><td>« Combien ça coûte ? »</td><td>Le prix exact. Jamais « on verra ».</td></tr>
+    <tr><td>« Je ne vais rien vendre. »</td><td>« Essayons. Je ne vous promets pas de chiffre : on regarde ensemble dans 30 jours. »</td></tr>
+    <tr><td>« Les faux clients ? »</td><td>« La commande est payée avant que vous prépariez. »</td></tr>
+    <tr><td>« Je n’ai pas de livreur. »</td><td>Retrait sur place dès aujourd’hui ; livraison seulement dans les zones ouvertes.</td></tr>
+  </table>
+
+  <h3>Ne promettez jamais</h3>
+  <ul>
+    <li>Un nombre de ventes ou un revenu.</li>
+    <li>Les avis et notes des clients : ils n’existent pas encore.</li>
+    <li>Le paiement à l’intérieur de WhatsApp : le client reçoit un lien pour payer.</li>
+    <li>L’alerte WhatsApp d’une nouvelle commande <strong>hors restaurants</strong> : les autres vendeurs consultent leurs commandes dans l’espace entreprise.</li>
+    <li>Le paiement en espèces à la livraison : le paiement est en ligne.</li>
+  </ul>
+
+  <h3>Le chiffre à suivre</h3>
+  <p>Combien d’inscrits ont <strong>vendu au moins une fois dans les 7 jours</strong>. Un inscrit qui ne vend pas repart : rappelez-le avant le septième jour.</p>
+</section>
+
+<!-- 4. Fiche d'inscription -->
+<section class="page">
+  <header><img src="../../web/frontend/public/brand/trezutil-logo.png" alt="trezutil"><span>Fiche vendeur</span></header>
+  <h2>Mon inscription</h2>
+  <div class="grid2">
+    <div class="field">Nom de l’entreprise</div><div class="field">Nom du responsable</div>
+    <div class="field">Téléphone WhatsApp</div><div class="field">Numéro mobile money (reversements)</div>
+    <div class="field">Nom au compte mobile money</div><div class="field">Commune</div>
+    <div class="field">Adresse et repère</div><div class="field">Heures d’ouverture</div>
+  </div>
+  <p style="margin-top:5mm"><span class="check"></span>Produits &nbsp;&nbsp; <span class="check"></span>Services &nbsp;&nbsp; <span class="check"></span>Restaurant &nbsp;&nbsp; <span class="check"></span>Je livre moi-même &nbsp;&nbsp; <span class="check"></span>Retrait sur place</p>
+
+  <h3>Mes premiers articles</h3>
+  <table>
+    <tr><th style="width:55%">Article ou plat</th><th>Prix</th><th>Monnaie</th><th>Stock</th></tr>
+    <tr><td>&nbsp;</td><td></td><td></td><td></td></tr>
+    <tr><td>&nbsp;</td><td></td><td></td><td></td></tr>
+    <tr><td>&nbsp;</td><td></td><td></td><td></td></tr>
+    <tr><td>&nbsp;</td><td></td><td></td><td></td></tr>
+    <tr><td>&nbsp;</td><td></td><td></td><td></td></tr>
+  </table>
+
+  <h3>Les conditions convenues</h3>
+  <div class="grid2">
+    <div class="field">Offre pionnier</div><div class="field">Part de Trezutil</div>
+    <div class="field">Délai de reversement</div><div class="field">Agent Trezutil</div>
+  </div>
+
+  <h3>Mon accord</h3>
+  <p><span class="check"></span>J’accepte que Trezutil publie mes articles avec mes photos et mes prix.</p>
+  <p><span class="check"></span>J’accepte d’être contacté sur WhatsApp au sujet de mes ventes.</p>
+  <p class="small">Je peux demander à tout moment le retrait de mes annonces et la fin des contacts. Les informations de cette fiche servent à créer mon compte et à me reverser mes ventes.</p>
+  <div class="grid2" style="margin-top:6mm">
+    <div class="field">Date</div><div class="field">Signature</div>
+  </div>
+
+  <h3 style="margin-top:7mm">Suivi (agent)</h3>
+  <table>
+    <tr><th>J+0 : 3 articles en ligne</th><th>J+2 : relance</th><th>J+7 : première vente ?</th><th>J+30 : bilan</th></tr>
+    <tr><td style="height:11mm"></td><td></td><td></td><td></td></tr>
+  </table>
+</section>
+
+</body>
+</html>
