@@ -1,6 +1,6 @@
 # Trezutil Entreprises : s'approvisionner avec au moins trois factures pro forma
 
-Conception, 2026-12-10. Rien n'est encore construit.
+Conception du 2026-12-10. **Le lot 1 est construit** (section 10) ; les lots 2 à 4 ne le sont pas. Décisions retenues : les quatre propositions de la section 9.
 
 ## 1. Le besoin
 
@@ -79,3 +79,32 @@ Réutilisé : organisations et équipes, vérification des fournisseurs et leurs
 | Fournisseurs externes invités par l'acheteur | oui, indispensable |
 | Prix pour l'entreprise | gratuit pendant le pilote ; tarif à décider |
 | Paiement des commandes d'entreprise | hors plateforme (virement, comme aujourd'hui), seulement enregistré |
+
+## 10. Ce que contient le lot 1
+
+| Écran | Adresse |
+|---|---|
+| Fiche acheteur, règles, liste des consultations | `/procurement` |
+| Nouvelle demande | `/procurement/new` |
+| Consultation : réponses, ouverture, comparaison, choix, approbation | `/procurement/{id}` |
+| Procès-verbal à imprimer ou enregistrer en PDF | `/procurement/{id}/pv` |
+| Fournisseur : demandes reçues et pro forma | `/proforma`, `/proforma/{invitation}` |
+
+Code : `internal/application/procurement`, `infrastructure/postgres/procurement.go`, `internal/api/procurement_handlers.go` (service identity), `web/frontend/src/procurement`, migration `000062`.
+
+Règles tenues par le serveur :
+
+- aucun montant n'est renvoyé à l'acheteur avant l'ouverture, impossible avant la date limite ;
+- sous le minimum d'offres, ouverture seulement avec un motif écrit, puis approbation par une seconde personne ;
+- **le fournisseur dépose son offre en se connectant avec le numéro invité** (pas de lien qui suffise à lui seul) : sinon l'acheteur pourrait fabriquer les trois pro forma ;
+- aucun numéro d'un membre de l'entreprise acheteuse ne peut être consulté ni répondre ;
+- les totaux sont calculés par le serveur ; les offres (par version) et le journal sont en ajout seul ;
+- justification obligatoire si le choix n'est pas l'offre complète la moins chère ; qui choisit n'approuve pas.
+
+Limites connues :
+
+- l'acheteur envoie lui-même le message WhatsApp (bouton qui prépare le texte) : aucun envoi automatique ;
+- un acheteur peut consulter des numéros qu'il contrôle ; le procès-verbal liste les numéros pour qu'un auditeur le voie ;
+- un administrateur de la base de données peut lire une offre scellée ;
+- absents du lot 1 : validation interne du besoin avant consultation, pièces jointes PDF, critères pondérés, fournisseurs suggérés par Trezutil, bon de commande, réception, facture ;
+- le procès-verbal **n'atteste pas** une conformité légale (section 2), et le dit.

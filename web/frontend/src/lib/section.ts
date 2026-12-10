@@ -9,7 +9,7 @@ export type Section = 'default' | 'food' | 'delivery' | 'orders' | 'business' | 
 const PREFIXES: [string, Section][] = [
   ['/food', 'food'], ['/business/restaurant', 'food'],
   ['/courier', 'delivery'], ['/suivi', 'delivery'], ['/business/deliveries', 'delivery'],
-  ['/purchases', 'orders'], ['/business/orders', 'orders'], ['/business/stock', 'orders'], ['/supplier/offers', 'orders'], ['/business/offers', 'orders'],
+  ['/purchases', 'orders'], ['/procurement', 'orders'], ['/proforma', 'negotiation'], ['/business/orders', 'orders'], ['/business/stock', 'orders'], ['/supplier/offers', 'orders'], ['/business/offers', 'orders'],
   ['/negotiations', 'negotiation'], ['/supplier/requests', 'negotiation'],
   ['/suppliers', 'suppliers'], ['/supplier', 'suppliers'], ['/business/team', 'suppliers'], ['/business/customers', 'suppliers'],
   ['/business', 'business'], ['/overview', 'business'],

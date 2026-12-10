@@ -187,7 +187,7 @@ export function sitemaps(pages) {
 
 /** The private screens and the API: never crawled, never indexed (the gateway also sends X-Robots-Tag for them). */
 export const PRIVATE_PATHS = ['/api/', '/admin/', '/c/', '/business/', '/purchases/', '/operations/', '/negotiations/', '/supplier/', '/suppliers', '/courier', '/suivi/',
-  '/settings', '/profile', '/overview', '/notifications', '/confirmed/', '/search', '/login', '/voice']
+  '/settings', '/profile', '/overview', '/notifications', '/confirmed/', '/search', '/login', '/voice', '/procurement', '/proforma']
 
 export function robotsTxt() {
   return `# Trezutil — public pages are open to every search engine; private screens and the API are not.

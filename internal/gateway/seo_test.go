@@ -59,6 +59,8 @@ func TestStaticAddressesAnswerWhatTheyAre(t *testing.T) {
 		{"/purchases/o-1", "<html>app</html>", 200, "noindex, nofollow", ""},
 		{"/admin/orders", "<html>app</html>", 200, "noindex, nofollow", ""},
 		{"/suivi/abc.b.def", "<html>app</html>", 200, "noindex, nofollow", ""},
+		{"/proforma/1b2c", "<html>app</html>", 200, "noindex, nofollow", ""},
+		{"/procurement", "<html>app</html>", 200, "noindex, nofollow", ""},
 		{"/nothing-here", "<html>app</html>", 404, "noindex", ""},
 		{"/fr/guides/inconnu/", "<html>app</html>", 404, "noindex", ""},
 		{"/missing.js", "404 page not found\n", 404, "noindex", ""},

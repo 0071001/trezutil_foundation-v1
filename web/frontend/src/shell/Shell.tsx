@@ -32,6 +32,8 @@ function titleOf(pathname: string, conversationTitle: string | undefined): strin
   if (pathname.startsWith('/c/')) return conversationTitle ?? t('Conversation')
   const business = pathname.startsWith('/business') && BUSINESS_ENTRIES.find((e) => isBusinessEntry(e.to, pathname))
   if (business) return t(business.label)
+  if (pathname.startsWith('/procurement')) return t('Mes achats')
+  if (pathname.startsWith('/proforma')) return t('Pro forma demandées')
   if (pathname.startsWith('/operations')) return t('Opérations')
   if (pathname.startsWith('/purchases')) return t('Achats et réservations')
   if (pathname.startsWith('/suppliers')) return t('Fournisseurs')
@@ -142,7 +144,7 @@ function Frame() {
     || pathname === '/operations' || pathname === '/settings' || pathname === '/settings/credits' || pathname.startsWith('/confirmed/')
 
   // List pages whose heading would repeat the header's title.
-  const titled = ['/overview', '/purchases', '/bookings', '/negotiations', '/suppliers', '/supplier/requests', '/supplier/offers'].includes(pathname) || BUSINESS_ENTRIES.some((e) => e.to === pathname)
+  const titled = ['/overview', '/purchases', '/bookings', '/negotiations', '/suppliers', '/supplier/requests', '/supplier/offers', '/procurement', '/proforma'].includes(pathname) || BUSINESS_ENTRIES.some((e) => e.to === pathname)
 
   if (mobile) {
     return (

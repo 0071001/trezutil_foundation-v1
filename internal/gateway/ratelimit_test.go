@@ -27,6 +27,9 @@ func TestRequestClass(t *testing.T) {
 		{"POST", "/api/v1/webhooks/whatsapp", ""},
 		{"POST", "/api/v1/webhooks/payments/stripe", ""},
 		{"POST", "/api/v1/auth/phone/request", classAuth},
+		// Reading one's own account is not a sign-in; changing it still counts with them.
+		{"GET", "/api/v1/auth/users/me", classOther},
+		{"PUT", "/api/v1/auth/users/me", classAuth},
 		{"POST", "/api/v1/listing-images", classUpload},
 		{"GET", "/api/v1/listing-images/abc", classPublic},
 		{"GET", "/api/v1/search", classPublic},

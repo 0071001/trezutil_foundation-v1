@@ -28,6 +28,12 @@ export const BUSINESS_MENU: { group: string; items: BusinessEntry[] }[] = [
     { to: '/business/customers', label: tx('Clients'), icon: 'user' },
     { to: '/business/finance', label: tx('Finances'), icon: 'wallet' },
   ] },
+  { group: tx('Achats'), items: [
+    { to: '/procurement', label: tx('Demandes de pro forma'), icon: 'orders' },
+  ] },
+  { group: tx('Ventes aux entreprises'), items: [
+    { to: '/proforma', label: tx('Pro forma demandées'), icon: 'layers' },
+  ] },
   { group: tx('Mon entreprise'), items: [
     { to: '/business/team', label: tx('Équipe'), icon: 'building' },
     { to: '/business/settings', label: tx('Fiche et boutique'), icon: 'settings' },

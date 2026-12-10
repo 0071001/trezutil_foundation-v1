@@ -27,6 +27,11 @@ import { BusinessDeliveries } from '@/business/Deliveries'
 import { BusinessOffers, BusinessStock } from '@/business/Catalogue'
 import { BusinessAnalytics, BusinessCustomers, BusinessFinance } from '@/business/Money'
 import { BusinessSettings, BusinessTeam, BusinessUsage } from '@/business/Company'
+import { ProcurementHome } from '@/procurement/Home'
+import { NewProcurement } from '@/procurement/NewRequest'
+import { ProcurementRequest } from '@/procurement/Request'
+import { ProcurementMinutes } from '@/procurement/Pv'
+import { ProFormaInvitation, ProFormaList } from '@/procurement/Supplier'
 import { AutomationsPage } from '@/automation/AutomationsPage'
 import { BusinessRestaurant } from '@/business/Restaurant'
 import { FoodOrderPage } from '@/food/FoodOrderPage'
@@ -65,6 +70,7 @@ export function AppRoutes() {
       <Route path="/legal" element={<Legal />} />
       <Route path="/legal/:doc" element={<Legal />} />
       <Route path="/admin/*" element={<Later><AdminApp /></Later>} />
+      <Route path="/procurement/:id/pv" element={<ProcurementMinutes />} />
       <Route element={<Shell />}>
         <Route index element={<Welcome />} />
         <Route path="c/:id" element={<Thread />} />
@@ -94,6 +100,11 @@ export function AppRoutes() {
         <Route path="business/customers" element={<BusinessCustomers />} />
         <Route path="business/finance" element={<BusinessFinance />} />
         <Route path="business/team" element={<BusinessTeam />} />
+        <Route path="procurement" element={<ProcurementHome />} />
+        <Route path="procurement/new" element={<NewProcurement />} />
+        <Route path="procurement/:id" element={<ProcurementRequest />} />
+        <Route path="proforma" element={<ProFormaList />} />
+        <Route path="proforma/:id" element={<ProFormaInvitation />} />
         <Route path="business/settings" element={<BusinessSettings />} />
         <Route path="business/usage" element={<BusinessUsage />} />
         <Route path="negotiations" element={<NegotiationsList />} />

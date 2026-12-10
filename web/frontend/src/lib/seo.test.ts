@@ -6,7 +6,7 @@ describe('routeSeo', () => {
     expect(routeSeo('/', true)).toEqual({ canonical: '/', robots: 'index, follow, max-image-preview:large' })
   })
   it('keeps every private screen out of the index', () => {
-    for (const p of ['/c/123', '/purchases/o-1', '/business/orders', '/admin/orders', '/suivi/abc.b.def', '/settings/profile', '/negotiations/n1', '/login', '/courier']) {
+    for (const p of ['/c/123', '/purchases/o-1', '/business/orders', '/admin/orders', '/suivi/abc.b.def', '/settings/profile', '/negotiations/n1', '/login', '/courier', '/procurement', '/proforma/1b2c']) {
       expect(routeSeo(p, true).robots).toBe('noindex, nofollow')
       expect(routeSeo(p, true).canonical).toBe('')
     }

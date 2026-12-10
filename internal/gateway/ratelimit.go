@@ -72,6 +72,10 @@ func requestClass(r *http.Request) string {
 	switch {
 	case strings.HasPrefix(p, "/api/v1/webhooks/"):
 		return ""
+	// Reading one's own account is done at every page load by someone already signed in: counting it with the sign-ins
+	// would show "sign in" to people sharing an address, as mobile subscribers do.
+	case r.Method == http.MethodGet && p == "/api/v1/auth/users/me":
+		return classOther
 	case strings.HasPrefix(p, "/api/v1/auth"):
 		return classAuth
 	case r.Method == http.MethodPost && strings.HasPrefix(p, "/api/v1/listing-images"):

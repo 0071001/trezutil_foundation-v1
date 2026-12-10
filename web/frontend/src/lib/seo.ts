@@ -10,7 +10,7 @@ import { LEGAL } from '@/lib/legal'
  */
 
 const PRIVATE = new Set(['login', 'suivi', 'voice', 'admin', 'c', 'operations', 'purchases', 'suppliers', 'supplier', 'business', 'courier', 'negotiations',
-  'overview', 'profile', 'search', 'notifications', 'confirmed', 'settings', 'food', 'automations'])
+  'overview', 'profile', 'search', 'notifications', 'confirmed', 'settings', 'food', 'automations', 'procurement', 'proforma'])
 
 export interface RouteSeo { canonical: string; robots: string }
 
