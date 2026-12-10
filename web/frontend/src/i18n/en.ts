@@ -1,6 +1,7 @@
 /* English translations. The key is the French source text used in the code (see lib/i18n.tsx). */
 
 export const en: Record<string, string> = {
+  "Repas": "Food",
   // automations
   "Me prévenir quand « {query} » est à moins de {amount}": "Tell me when \"{query}\" is under {amount}",
   "Me prévenir quand un stock tombe à {n} ou moins": "Tell me when a stock falls to {n} or less",

@@ -1,0 +1,78 @@
+/*
+ * A quiet abstract picture behind every page header: greys and the logo's green, on the right, fading before the title.
+ * The picture follows the section of the address (lib/section.ts sets html[data-section]).
+ */
+
+:root { --header-art: url('/headers/default.svg'); }
+:root[data-section='food'] { --header-art: url('/headers/food.svg'); }
+:root[data-section='delivery'] { --header-art: url('/headers/delivery.svg'); }
+:root[data-section='orders'] { --header-art: url('/headers/orders.svg'); }
+:root[data-section='business'] { --header-art: url('/headers/business.svg'); }
+:root[data-section='negotiation'] { --header-art: url('/headers/negotiation.svg'); }
+:root[data-section='suppliers'] { --header-art: url('/headers/suppliers.svg'); }
+:root[data-section='automation'] { --header-art: url('/headers/automation.svg'); }
+:root[data-section='operations'] { --header-art: url('/headers/operations.svg'); }
+:root[data-section='admin'] { --header-art: url('/headers/admin.svg'); }
+
+html body .settings-header,
+html body .page-head,
+html body .title-row,
+html body .operation-title,
+html body .cc-page-head,
+html body .legal-head,
+html body .track-head {
+  background-image: var(--header-art);
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: auto 100%;
+}
+
+/* Headers that were bare lines of text become a calm band so the picture has a frame. */
+.page-head:not(.settings-header),
+.cc-page-head,
+.title-row,
+.operation-title,
+.legal-head {
+  min-height: 108px;
+  padding-block: 18px;
+  padding-inline: 20px;
+  border: 1px solid var(--line, rgb(127 127 127 / 22%));
+  border-radius: 16px;
+  background-color: var(--surface, transparent);
+}
+
+.settings-header { min-height: 132px; }
+
+/* The food and automation headers stack their lines (link, title, sentence) instead of putting them side by side. */
+.food-page > .page-head { flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; margin-bottom: 18px; }
+.food-page > .page-head h1, .food-page > .page-head p { margin: 0; }
+
+/* On a phone the picture is smaller and softer, in the top corner, so the text keeps the whole width. */
+@media (max-width: 720px) {
+  html body .settings-header,
+  html body .page-head,
+  html body .title-row,
+  html body .operation-title,
+  html body .cc-page-head,
+  html body .legal-head,
+  html body .track-head {
+    background-size: auto 72px;
+    background-position: right top;
+  }
+  .settings-header { min-height: 0; }
+  .page-head:not(.settings-header), .cc-page-head, .title-row, .operation-title, .legal-head { min-height: 0; padding-block: 14px; padding-inline: 14px; }
+  html body .mx-main .settings-header { background-image: var(--header-art); background-repeat: no-repeat; background-size: auto 64px; background-position: right top; }
+}
+
+@media print {
+  html body :is(.settings-header, .page-head, .title-row, .operation-title, .cc-page-head, .legal-head, .track-head) { background-image: none; }
+}
+
+/* The food and automation pages: side padding, a title that looks like one. */
+.food-page { width: 100%; box-sizing: border-box; padding: 16px clamp(14px, 4vw, 28px) 40px; overflow-y: auto; height: 100%; }
+.food-page > .page-head h1 { font: 600 1.6rem/1.25 var(--font-ui, inherit); letter-spacing: -.02em; max-width: 70%; }
+.food-page > .page-head p { max-width: 70%; color: var(--muted, inherit); }
+@media (max-width: 720px) {
+  .food-page > .page-head h1 { font-size: 1.35rem; max-width: 74%; }
+  .food-page > .page-head p { max-width: 100%; }
+}

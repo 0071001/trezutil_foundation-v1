@@ -40,6 +40,8 @@ function titleOf(pathname: string, conversationTitle: string | undefined): strin
   if (pathname.startsWith('/supplier/offers')) return t('Mes offres')
   if (pathname.startsWith('/negotiations/')) return t('Négociation')
   if (pathname.startsWith('/negotiations')) return t('Négociations')
+  if (pathname.startsWith('/food')) return t('Repas')
+  if (pathname.startsWith('/automations')) return t('Automatisations')
   if (pathname.startsWith('/overview')) return t('Vue d’ensemble')
   if (pathname.startsWith('/settings')) return t('Paramètres')
   return t('Nouvelle conversation')

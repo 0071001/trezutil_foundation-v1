@@ -1,7 +1,7 @@
 import { useRouteSeo } from '@/lib/seo'
 import { CourierPage } from '@/delivery/CourierPage'
-import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { lazy, Suspense, useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { I18nProvider } from '@/lib/i18n'
 import { SessionProvider } from '@/lib/session'
 import { Login } from '@/auth/Login'
@@ -33,6 +33,8 @@ import { FoodOrderPage } from '@/food/FoodOrderPage'
 import { NearbyPage } from '@/food/NearbyPage'
 import { RestaurantPage } from '@/food/RestaurantPage'
 import '@/styles/food.css'
+import '@/styles/headers.css'
+import { sectionOf } from '@/lib/section'
 
 // Screens most visitors never open are loaded when they are: the administration (its own charts and tables) and the live
 // delivery map (its map library) stay out of the first download, which is what a phone on a mobile network waits for.
@@ -41,6 +43,12 @@ const TrackPage = lazy(() => import('@/delivery/TrackPage').then((m) => ({ defau
 const Later = ({ children }: { children: React.ReactNode }) => <Suspense fallback={null}>{children}</Suspense>
 
 
+/** Which picture the page headers show (styles/headers.css). */
+function useSectionArt() {
+  const { pathname } = useLocation()
+  useEffect(() => { document.documentElement.dataset.section = sectionOf(pathname) }, [pathname])
+}
+
 /*
  * Trezutil on the web: a conversation first. Every address of the client space is here; the earlier addresses
  * (storefront, seller console, administration) lead home.
@@ -48,6 +56,7 @@ const Later = ({ children }: { children: React.ReactNode }) => <Suspense fallbac
 
 export function AppRoutes() {
   useRouteSeo()
+  useSectionArt()
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
