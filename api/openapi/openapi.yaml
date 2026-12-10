@@ -2337,6 +2337,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /food/restaurants/{store_id}/manage:
+    get:
+      summary: "The owner's view of a restaurant, drafts included"
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerAuth:

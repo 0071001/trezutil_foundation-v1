@@ -1,4 +1,5 @@
 import { DeliveryAdmin } from '@/admin/DeliveryAdmin'
+import { RestaurantsAdmin } from '@/admin/RestaurantsAdmin'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { isStaff } from '@/api/admin'
@@ -40,6 +41,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { label: tx('Commandes'), icon: 'cart', to: 'orders' },
     { label: tx('Réservations'), icon: 'calendar', to: 'reservations' },
     { label: tx('Livraison'), icon: 'server', to: 'delivery' },
+    { label: tx('Restaurants'), icon: 'users', to: 'restaurants' },
     { label: tx('Négociations'), icon: 'message' },
   ] },
   { group: tx('IA'), items: [
@@ -183,6 +185,7 @@ function Shell() {
             <Route path="orders" element={<Orders />} />
             <Route path="reservations" element={<Reservations />} />
             <Route path="delivery" element={<DeliveryAdmin />} />
+            <Route path="restaurants" element={<RestaurantsAdmin />} />
             <Route path="ai" element={<AIActivityPage />} />
             <Route path="billing" element={<Billing />} />
             <Route path="payments" element={<Payments />} />

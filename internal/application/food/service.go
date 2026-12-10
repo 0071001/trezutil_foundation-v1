@@ -267,6 +267,37 @@ func (s *Service) SetDishAvailable(ctx context.Context, actorID, storeID, listin
 	return s.repo.SetDishAvailable(ctx, storeID, listingID, available)
 }
 
+// Management is the restaurant's own view: its profile whatever its status, every dish (published or not), and its
+// schedule.
+type Management struct {
+	Restaurant domain.Restaurant
+	Hours      []domain.OpeningWindow
+	Closures   []string
+	Sections   []domain.MenuSection
+	Dishes     []domain.Dish
+}
+
+// Manage returns the owner's view of a restaurant.
+func (s *Service) Manage(ctx context.Context, actorID, storeID string) (*Management, error) {
+	r, err := s.own(ctx, actorID, storeID)
+	if err != nil {
+		return nil, err
+	}
+	hours, closures, err := s.schedule(ctx, []string{storeID}, s.now())
+	if err != nil {
+		return nil, err
+	}
+	sections, err := s.repo.Sections(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	dishes, err := s.repo.Dishes(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	return &Management{Restaurant: *r, Hours: hours[storeID], Closures: closures[storeID], Sections: sections, Dishes: dishes}, nil
+}
+
 // ---------------------------------------------------------------- what customers see
 
 // Card is a restaurant in a list.

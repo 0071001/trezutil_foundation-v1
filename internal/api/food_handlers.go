@@ -24,6 +24,7 @@ func (h *FoodHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/food/nearby", h.nearby)
 	mux.HandleFunc("GET /api/v1/food/restaurants/{store_id}", h.menu)
 	mux.HandleFunc("GET /api/v1/food/mine", h.mine)
+	mux.HandleFunc("GET /api/v1/food/restaurants/{store_id}/manage", h.manage)
 	mux.HandleFunc("PUT /api/v1/food/restaurants/{store_id}", h.saveProfile)
 	mux.HandleFunc("PUT /api/v1/food/restaurants/{store_id}/hours", h.setHours)
 	mux.HandleFunc("PUT /api/v1/food/restaurants/{store_id}/closures", h.setClosures)
@@ -128,12 +129,36 @@ func (h *FoodHandler) menu(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	sections := make([]map[string]interface{}, 0, len(m.Sections))
-	for _, s := range m.Sections {
-		sections = append(sections, map[string]interface{}{"id": s.ID, "name": s.Name})
+	writeJSON(w, map[string]interface{}{"restaurant": cardJSON(m.Card, false), "hours": windowsJSON(m.Hours),
+		"sections": sectionsJSON(m.Sections), "dishes": dishesJSON(m.Dishes)}, http.StatusOK)
+}
+
+// manage handles GET /api/v1/food/restaurants/{store_id}/manage: the owner's view, drafts included.
+func (h *FoodHandler) manage(w http.ResponseWriter, r *http.Request) {
+	userID, ok := foodCaller(w, r, nil)
+	if !ok {
+		return
 	}
-	dishes := make([]map[string]interface{}, 0, len(m.Dishes))
-	for _, d := range m.Dishes {
+	m, err := h.svc.Manage(r.Context(), userID, r.PathValue("store_id"))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, map[string]interface{}{"restaurant": ownerJSON(m.Restaurant), "hours": windowsJSON(m.Hours), "closures": m.Closures,
+		"sections": sectionsJSON(m.Sections), "dishes": dishesJSON(m.Dishes)}, http.StatusOK)
+}
+
+func sectionsJSON(list []domain.MenuSection) []map[string]interface{} {
+	sections := make([]map[string]interface{}, 0, len(list))
+	for _, s := range list {
+		sections = append(sections, map[string]interface{}{"id": s.ID, "name": s.Name, "sort": s.Sort})
+	}
+	return sections
+}
+
+func dishesJSON(list []domain.Dish) []map[string]interface{} {
+	dishes := make([]map[string]interface{}, 0, len(list))
+	for _, d := range list {
 		groups := make([]map[string]interface{}, 0, len(d.Groups))
 		for _, g := range d.Groups {
 			options := make([]map[string]interface{}, 0, len(g.Options))
@@ -144,9 +169,9 @@ func (h *FoodHandler) menu(w http.ResponseWriter, r *http.Request) {
 		}
 		dishes = append(dishes, map[string]interface{}{"listing_id": d.ListingID, "section_id": d.SectionID, "title": d.Title,
 			"description": d.Description, "image_url": d.ImageURL, "price_minor": d.PriceMinor, "currency": d.Currency,
-			"sold_out": !d.Available, "allergens": d.Allergens, "option_groups": groups})
+			"sold_out": !d.Available, "published": d.Published, "prep_minutes": d.PrepMinutes, "sort": d.Sort, "allergens": d.Allergens, "option_groups": groups})
 	}
-	writeJSON(w, map[string]interface{}{"restaurant": cardJSON(m.Card, false), "hours": windowsJSON(m.Hours), "sections": sections, "dishes": dishes}, http.StatusOK)
+	return dishes
 }
 
 func (h *FoodHandler) mine(w http.ResponseWriter, r *http.Request) {

@@ -20,6 +20,7 @@ export const BUSINESS_MENU: { group: string; items: BusinessEntry[] }[] = [
     { to: '/business/deliveries', label: tx('Livraisons'), icon: 'truck' },
   ] },
   { group: tx('Catalogue'), items: [
+    { to: '/business/restaurant', label: tx('Restaurant et menu'), icon: 'cart' },
     { to: '/business/offers', label: tx('Offres et prix'), icon: 'layers' },
     { to: '/business/stock', label: tx('Stock'), icon: 'archive' },
   ] },

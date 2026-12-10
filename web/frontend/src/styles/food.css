@@ -11,3 +11,13 @@
 .food-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.9rem; }
 .food-tags { display: block; font-size: 0.85rem; opacity: 0.8; }
 .is-closed { opacity: 0.65; }
+
+/* Restaurant console forms. */
+.food-form { display: grid; gap: 12px; margin: 12px 0 20px; max-width: 560px; }
+.food-form label { display: grid; gap: 4px; }
+.food-form label.food-check { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+.food-form input:not([type='checkbox']), .food-form select, .food-form textarea { min-height: 44px; font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid rgb(127 127 127 / 35%); border-radius: 10px; background: transparent; color: inherit; }
+.food-form fieldset { border: 1px solid rgb(127 127 127 / 25%); border-radius: 12px; padding: 12px; display: grid; gap: 10px; }
+.food-day { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.food-group { display: grid; gap: 8px; padding-bottom: 10px; border-bottom: 1px dashed rgb(127 127 127 / 30%); }
+.food-preview { width: 160px; height: 160px; object-fit: cover; border-radius: 12px; }

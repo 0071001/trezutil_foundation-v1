@@ -20,6 +20,7 @@ func TestFoodRoutesAnonymousAccess(t *testing.T) {
 	}
 	for _, c := range []struct{ method, path string }{
 		{"GET", "/api/v1/food/mine"},
+		{"GET", "/api/v1/food/restaurants/s1/manage"},
 		{"PUT", "/api/v1/food/restaurants/s1"},
 		{"PUT", "/api/v1/food/restaurants/s1/hours"},
 		{"PUT", "/api/v1/food/restaurants/s1/closures"},
