@@ -27,6 +27,9 @@ import { BusinessDeliveries } from '@/business/Deliveries'
 import { BusinessOffers, BusinessStock } from '@/business/Catalogue'
 import { BusinessAnalytics, BusinessCustomers, BusinessFinance } from '@/business/Money'
 import { BusinessSettings, BusinessTeam, BusinessUsage } from '@/business/Company'
+import { NearbyPage } from '@/food/NearbyPage'
+import { RestaurantPage } from '@/food/RestaurantPage'
+import '@/styles/food.css'
 
 // Screens most visitors never open are loaded when they are: the administration (its own charts and tables) and the live
 // delivery map (its map library) stay out of the first download, which is what a phone on a mobile network waits for.
@@ -69,6 +72,8 @@ export function AppRoutes() {
         <Route path="business/bookings" element={<BusinessBookings />} />
         <Route path="business/deliveries" element={<BusinessDeliveries />} />
         <Route path="courier" element={<CourierPage />} />
+        <Route path="food" element={<NearbyPage />} />
+        <Route path="food/:storeId" element={<RestaurantPage />} />
         <Route path="business/offers" element={<BusinessOffers />} />
         <Route path="business/stock" element={<BusinessStock />} />
         <Route path="business/customers" element={<BusinessCustomers />} />

@@ -1,6 +1,30 @@
 /* English translations. The key is the French source text used in the code (see lib/i18n.tsx). */
 
 export const en: Record<string, string> = {
+  // food
+  "Ouvert": "Open",
+  "Fermé · ouvre {when}": "Closed · opens {when}",
+  "Fermé": "Closed",
+  "Autorise la localisation pour voir les restaurants près de toi.": "Allow location access to see restaurants near you.",
+  "Ta position n’est pas disponible. Active le GPS puis réessaie.": "Your position is not available. Turn on location and try again.",
+  "La position met trop de temps. Réessaie.": "Getting your position takes too long. Try again.",
+  "Restaurants près de moi": "Restaurants near me",
+  "Ta position sert seulement à cette recherche : elle n’est pas enregistrée.": "Your position is used for this search only: it is not saved.",
+  "Recherche…": "Searching…",
+  "Actualiser": "Refresh",
+  "Trouver près de moi": "Find near me",
+  "Rayon": "Radius",
+  "Ouverts maintenant": "Open now",
+  "Aucun restaurant dans ce rayon": "No restaurant within this radius",
+  "Essaie un rayon plus grand.": "Try a larger radius.",
+  "à environ {km} km": "about {km} km away",
+  "prêt en {n} min": "ready in {n} min",
+  "Commande minimum {amount}": "Minimum order {amount}",
+  "Épuisé": "Sold out",
+  "Allergènes : {list}": "Allergens: {list}",
+  "Retour aux restaurants": "Back to restaurants",
+  "Autres": "Other",
+  "La commande en ligne arrive bientôt : pour l’instant, consulte la carte.": "Online ordering is coming soon: for now, browse the menu.",
   // api
   "Le message n’a pas pu être traité.": "The message could not be processed.",
   "La réponse a été interrompue.": "The answer was interrupted.",
