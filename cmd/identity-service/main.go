@@ -19,6 +19,7 @@ import (
 	"github.com/trezutil/trezutil/internal/application/identity"
 	"github.com/rs/zerolog"
 	"github.com/trezutil/trezutil/internal/application/botguard"
+	"github.com/trezutil/trezutil/internal/application/payouts"
 	"github.com/trezutil/trezutil/internal/application/supplieronboarding"
 	"github.com/trezutil/trezutil/internal/domain"
 	"github.com/trezutil/trezutil/internal/infrastructure/audit"
@@ -145,6 +146,8 @@ func main() {
 	api.NewExchangeRateHandler(exchangerate.NewService(postgres.NewExchangeRateStore(db), userRepo, auditLog), logger).Register(mux)
 	// What the Control Center creates, changes and removes: plans, subscriptions, credit grants, pricing rules,
 	// categories, staff roles. Subscriptions get their included credits each month (idempotent hourly check).
+	// What Trezutil owes sellers and couriers, and the payouts made by hand (administrators; a business reads its own).
+	api.NewPayoutHandler(payouts.New(postgres.NewPayoutStore(db), payouts.NewRoles(orgRepo, userRepo), postgres.NewAdvisoryLocker(db))).Register(mux)
 	manage := api.NewAdminManageHandler(adminmanage.NewService(postgres.NewAdminManageStore(db), userRepo, auditLog), logger)
 	manage.Register(mux)
 	go func() {

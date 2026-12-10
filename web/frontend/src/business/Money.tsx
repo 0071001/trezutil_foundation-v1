@@ -4,6 +4,7 @@ import { consoleApi } from '@/api/console'
 import { formatMinor } from '@/lib/format'
 import { locale, t, tn, tx } from '@/lib/i18n'
 import { useAsync } from '@/lib/useAsync'
+import { MyPayouts } from '@/business/Payouts'
 import { Badge, Empty } from '@/ui/kit'
 import { BusinessPage, Loaded, ORDER_STATUSES, Pager, perCurrency, Row, Section, Stats, statusLabel, Tabs, type Business, type StatusMap } from '@/business/ui'
 
@@ -91,7 +92,7 @@ function Finance({ org }: Business) {
 }
 
 export function BusinessFinance() {
-  return <BusinessPage title={t('Finances')} lede={t('Les paiements de tes commandes, par monnaie.')}>{(b) => <Finance {...b} />}</BusinessPage>
+  return <BusinessPage title={t('Finances')} lede={t('Les paiements de tes commandes, par monnaie.')}>{(b) => <><MyPayouts {...b} /><Finance {...b} /></>}</BusinessPage>
 }
 
 function Bars({ title, points, format }: { title: string; points: { date: string; value: number }[]; format: (v: number) => string }) {
