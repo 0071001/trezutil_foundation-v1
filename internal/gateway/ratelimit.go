@@ -79,7 +79,7 @@ func requestClass(r *http.Request) string {
 	case r.Method == http.MethodGet || r.Method == http.MethodHead:
 		for _, prefix := range []string{
 			"/api/v1/search", "/api/v1/listings", "/api/v1/categories", "/api/v1/verticals",
-			"/api/v1/listing-images", "/api/v1/site", "/api/v1/hotels", "/api/v1/exchange-rate", "/api/v1/delivery/track",
+			"/api/v1/food/nearby", "/api/v1/food/restaurants", "/api/v1/listing-images", "/api/v1/site", "/api/v1/hotels", "/api/v1/exchange-rate", "/api/v1/delivery/track",
 		} {
 			if strings.HasPrefix(p, prefix) {
 				return classPublic

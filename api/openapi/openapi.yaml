@@ -2142,6 +2142,201 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /food/nearby:
+    get:
+      summary: "Restaurants near a position (the position is used for the search only)"
+      security: []
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/restaurants/{store_id}:
+    get:
+      summary: "A restaurant page with hours and menu (approved restaurants only)"
+      security: []
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: "Create or update the restaurant profile of a store"
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/mine:
+    get:
+      summary: "Restaurants of the caller's organization"
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/restaurants/{store_id}/hours:
+    put:
+      summary: "Replace the weekly opening windows"
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/restaurants/{store_id}/closures:
+    put:
+      summary: "Replace the exceptional closing days"
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/restaurants/{store_id}/accepting:
+    post:
+      summary: "Pause or resume taking orders"
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/restaurants/{store_id}/submit:
+    post:
+      summary: "Submit a draft restaurant for validation"
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/restaurants/{store_id}/sections:
+    post:
+      summary: "Create or rename a menu section"
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/restaurants/{store_id}/sections/{section_id}:
+    delete:
+      summary: "Delete a menu section"
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+        - {name: section_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/restaurants/{store_id}/dishes/{listing_id}:
+    put:
+      summary: "Put a food listing on the menu with its options"
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+        - {name: listing_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/restaurants/{store_id}/dishes/{listing_id}/available:
+    post:
+      summary: "Mark a dish sold out or available"
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+        - {name: listing_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/admin/pending:
+    get:
+      summary: "Restaurants waiting for validation (staff)"
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /food/admin/restaurants/{store_id}/{decision}:
+    post:
+      summary: "Approve, refuse or suspend a restaurant (staff)"
+      parameters:
+        - {name: store_id, in: path, required: true, schema: {type: string}}
+        - {name: decision, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerAuth:

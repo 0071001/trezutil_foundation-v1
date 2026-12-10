@@ -5,3 +5,5 @@ GET /api/v1/hotels/availability
 GET /api/v1/sellers
 GET /api/v1/stores
 GET /api/v1/site/content
+GET /api/v1/food/nearby
+GET /api/v1/food/restaurants/{store_id}

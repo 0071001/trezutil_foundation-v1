@@ -15,6 +15,7 @@ import (
 	"github.com/trezutil/trezutil/internal/application"
 	"github.com/trezutil/trezutil/internal/application/availability"
 	"github.com/trezutil/trezutil/internal/application/delivery"
+	"github.com/trezutil/trezutil/internal/application/food"
 	"github.com/trezutil/trezutil/internal/application/hotel"
 	"github.com/trezutil/trezutil/internal/application/publishing"
 	"github.com/trezutil/trezutil/internal/application/reservations"
@@ -117,6 +118,8 @@ func main() {
 		mux.HandleFunc("POST /api/v1/orders/{order_id}/"+step, pathToQuery("order_id", orders.OrderStepH(step)))
 	}
 	imageStore := postgres.NewListingImageStore(db)
+	// Restaurants: profiles, menus, validation and "near me" (docs/architecture/FOOD_ORDERING.md).
+	api.NewFoodHandler(food.New(postgres.NewRestaurantStore(db), delivery.NewMembers(orgRepo, userRepo))).Register(mux)
 	mux.HandleFunc("GET /api/v1/listing-images/{id}", api.ListingImageH(imageStore))
 	mux.HandleFunc("POST /api/v1/listing-images", api.UploadListingImageH(publishing.NewService(listingUseCases, orgRepo, orgRepo, sellerRepo, storeRepo,
 		postgres.NewCategoryRepository(db), imageStore, publicWebURL())))
