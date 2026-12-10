@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useNavigate } from 'react-router'
 import { procurementApi, type ProcCompany } from '@/api/procurement'
 import { t } from '@/lib/i18n'
-import { useSession } from '@/lib/session'
-import { useAsync } from '@/lib/useAsync'
-import { Loaded, Section, useAction } from '@/business/ui'
+import { Section, useAction } from '@/business/ui'
+import { BUYER_ROLES } from '@/business/nav'
+import { CompanyGate } from '@/procurement/account'
 import { Empty } from '@/ui/kit'
 import { hundredths, ProcPage, Refusal } from '@/procurement/common'
 
@@ -105,24 +105,12 @@ function Form({ company }: { company: ProcCompany }) {
   )
 }
 
-function Chooser() {
-  const { signedIn } = useSession()
-  const [params] = useSearchParams()
-  const companies = useAsync(() => procurementApi.companies(), [signedIn], signedIn)
-  return (
-    <Loaded state={companies}>{(list) => {
-      const wanted = params.get('entreprise')
-      const company = list.find((c) => c.profile && c.organization_id === wanted) ?? list.find((c) => c.profile)
-      if (!company) return <Empty icon="building" title={t('Active d’abord les achats de ton entreprise')} action={<Link className="primary-btn" to="/procurement">{t('Continuer')}</Link>} />
-      return <><p className="nego-help">{company.profile!.legal_name}</p><Form key={company.organization_id} company={company} /></>
-    }}</Loaded>
-  )
-}
-
 export function NewProcurement() {
   return (
     <ProcPage title={t('Nouvelle demande')}>
-      <Chooser />
+      <CompanyGate>{(company) => BUYER_ROLES.has(company.role)
+        ? <><p className="nego-help">{company.profile!.legal_name}</p><Form company={company} /></>
+        : <Empty icon="lock" title={t('Ton rôle ne donne pas accès à ces données')}>{t('Demande au propriétaire de l’entreprise de te donner le rôle nécessaire.')}</Empty>}</CompanyGate>
     </ProcPage>
   )
 }

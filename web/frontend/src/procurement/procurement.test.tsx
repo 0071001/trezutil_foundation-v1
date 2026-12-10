@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { conversationStore } from '@/conversation/store'
@@ -29,6 +29,17 @@ const view = (over: Record<string, unknown> = {}) => ({
   awarded_by_me: false, responses: [response('inv-1', 'Dépôt B', null)], events: [], ...over,
 })
 
+const organization = (over: Record<string, unknown> = {}) => ({
+  organization_id: 'org-1', display_name: 'Chantiers SARL', status: 'active', verification_status: 'unverified', role: 'owner', seller_profiles: [], stores: [], ...over,
+})
+const buyingProfile = { organization_id: 'org-1', legal_name: 'Chantiers SARL', rccm: '', id_nat: '', nif: '', address: '', min_quotes: 3, min_response_hours: 72, second_approval: true }
+/** A person who belongs to a company registered to buy. */
+const buyer = {
+  'GET /sellers/me': () => ({ body: { organizations: [organization()] } }),
+  'GET /procurement/companies': () => ({ body: { items: [{ organization_id: 'org-1', name: 'Chantiers SARL', role: 'owner', profile: buyingProfile }] } }),
+  'GET /procurement/requests': () => ({ body: { items: [] } }),
+}
+
 function routes(extra: Record<string, (c: MockCall) => { status?: number; body?: unknown }>) {
   signIn()
   return mockApi({
@@ -37,6 +48,7 @@ function routes(extra: Record<string, (c: MockCall) => { status?: number; body?:
     'GET /orders': () => ({ body: { items: [] } }),
     'GET /conversations': () => ({ body: { items: [] } }),
     'GET /sellers/me': () => ({ body: { organizations: [] } }),
+    'GET /procurement/companies': () => ({ body: { items: [] } }),
     ...extra,
   })
 }
@@ -57,9 +69,52 @@ describe('company procurement', () => {
     expect(hundredths('')).toBeNaN()
   })
 
+  it('keeps buying away from a personal account and offers to create the company account', async () => {
+    routes({})
+    renderAt('/procurement')
+    expect(await screen.findByText('Les achats sont réservés aux comptes entreprise')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Nouvelle demande' })).not.toBeInTheDocument()
+    const menu = screen.getByRole('navigation', { name: 'Espace commercial' })
+    expect(within(menu).queryByRole('link', { name: 'Achats d’entreprise' })).not.toBeInTheDocument()
+  })
+
+  it('gives a buying company its own menu, without the selling entries', async () => {
+    routes(buyer)
+    renderAt('/procurement')
+    const menu = await screen.findByRole('navigation', { name: 'Espace entreprise' })
+    await waitFor(() => expect(within(menu).getAllByRole('link').map((a) => a.textContent))
+      .toEqual(['Demandes de pro forma', 'Nouvelle demande', 'Équipe', 'Fiche et règles d’achat', 'Crédits et connexions']))
+  })
+
+  it('asks a person on their personal profile to switch to the company first', async () => {
+    routes(buyer)
+    renderAt('/procurement')
+    await screen.findByRole('navigation', { name: 'Espace entreprise' })
+    profileStore.set({ kind: 'personal', organizationId: '', chosen: true })
+    expect(await screen.findByText('Passe au profil de ton entreprise')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Chantiers SARL' }))
+    expect(await screen.findByRole('link', { name: 'Fiche et règles' })).toBeInTheDocument()
+  })
+
+  it('registers a company and opens its space', async () => {
+    let registered = false
+    const calls = routes({
+      'GET /sellers/me': () => ({ body: { organizations: registered ? [organization()] : [] } }),
+      'GET /procurement/companies': () => ({ body: { items: registered ? [{ organization_id: 'org-1', name: 'Chantiers SARL', role: 'owner', profile: buyingProfile }] : [] } }),
+      'GET /procurement/requests': () => ({ body: { items: [] } }),
+      'PUT /procurement/companies': () => { registered = true; return { body: buyingProfile } },
+    })
+    renderAt('/procurement/register')
+    await userEvent.type(await screen.findByLabelText('Raison sociale'), 'Chantiers SARL')
+    await userEvent.click(screen.getByRole('button', { name: 'Activer les achats' }))
+    expect(await screen.findByRole('navigation', { name: 'Espace entreprise' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Fiche et règles' })).toBeInTheDocument()
+    expect(calls.calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ legal_name: 'Chantiers SARL' })
+  })
+
   it('shows who answered but no amount and no opening before the deadline', async () => {
     const waiting = { ...response('inv-3', 'Dépôt D', null), answered: false, answered_at: '' }
-    routes({ 'GET /procurement/requests/r-1': () => ({ body: view({ responses: [response('inv-1', 'Dépôt B', null), waiting] }) }) })
+    routes({ ...buyer, 'GET /procurement/requests/r-1': () => ({ body: view({ responses: [response('inv-1', 'Dépôt B', null), waiting] }) }) })
     renderAt('/procurement/r-1')
     expect(await screen.findByRole('button', { name: 'Ouvrir les offres' })).toBeDisabled()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
@@ -76,6 +131,7 @@ describe('company procurement', () => {
       responses: [response('inv-1', 'Dépôt B', proForma('Dépôt B', 1000)), response('inv-2', 'Dépôt C', proForma('Dépôt C', 1200))],
     })
     const calls = routes({
+      ...buyer,
       'GET /procurement/requests/r-1': () => ({ body: opened }),
       'POST /procurement/requests/r-1/award': () => ({ body: { ok: true } }),
     })
@@ -90,7 +146,7 @@ describe('company procurement', () => {
   })
 
   it('does not let the person who chose approve', async () => {
-    routes({ 'GET /procurement/requests/r-1': () => ({ body: view({ status: 'awaiting_approval', awarded_by_me: true, awarded_invitation: 'inv-1', opened_at: '2026-12-14T10:00:00Z' }) }) })
+    routes({ ...buyer, 'GET /procurement/requests/r-1': () => ({ body: view({ status: 'awaiting_approval', awarded_by_me: true, awarded_invitation: 'inv-1', opened_at: '2026-12-14T10:00:00Z' }) }) })
     renderAt('/procurement/r-1')
     expect(await screen.findByRole('button', { name: 'Approuver' })).toBeDisabled()
   })

@@ -5,6 +5,7 @@ import { formatMinor } from '@/lib/format'
 import { t, tn } from '@/lib/i18n'
 import { useSession } from '@/lib/session'
 import { useAsync } from '@/lib/useAsync'
+import { CompanyGate } from '@/procurement/account'
 import { Loaded, Section, useAction } from '@/business/ui'
 import { Icon } from '@/ui/Icon'
 import { Badge } from '@/ui/kit'
@@ -227,7 +228,7 @@ export function ProcurementRequest() {
   const { id = '' } = useParams()
   return (
     <ProcPage title={t('Consultation')}>
-      <Load id={id} />
+      <CompanyGate>{() => <Load id={id} />}</CompanyGate>
     </ProcPage>
   )
 }

@@ -108,3 +108,7 @@ Limites connues :
 - un administrateur de la base de données peut lire une offre scellée ;
 - absents du lot 1 : validation interne du besoin avant consultation, pièces jointes PDF, critères pondérés, fournisseurs suggérés par Trezutil, bon de commande, réception, facture ;
 - le procès-verbal **n'atteste pas** une conformité légale (section 2), et le dit.
+
+### Compte entreprise
+
+Les écrans d’achat appartiennent à un compte entreprise : ils s’ouvrent une fois l’entreprise enregistrée (`/procurement/register`) et le profil de l’entreprise choisi dans le menu du compte. Le menu d’une entreprise suit son usage : achats, vente, ou les deux. Ce n’est qu’une organisation des écrans ; chaque appel reste autorisé par le serveur selon l’appartenance de la personne.

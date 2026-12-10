@@ -14,7 +14,7 @@ import { conversationStore, useConversations } from '@/conversation/store'
 import { addMemory, clearMemory, MEMORY_KINDS, memoryStore, removeMemory, setMemoryEnabled, updateMemory, type MemoryKind } from '@/memory/memory'
 import { NOTICE_KINDS, noticePrefs, OPPORTUNITY_CATEGORIES, type NoticeKind } from '@/notifications/notifications'
 import { SERVICES } from '@/services'
-import { profileStore, useOrganizations } from '@/shell/profile'
+import { homeOf, profileStore, usageLabel, useOrganizations } from '@/shell/profile'
 import { Icon, type IconName } from '@/ui/Icon'
 import { Badge, Empty, ErrorNote, Loading, NotConnected, errorText } from '@/ui/kit'
 
@@ -130,9 +130,9 @@ function CompanySection() {
           </button>
           {orgs.map((o) => (
             <button type="button" key={o.organization_id} className={`memory-item selectable ${profile.organizationId === o.organization_id ? 'on' : ''}`} aria-pressed={profile.organizationId === o.organization_id}
-              onClick={() => { profileStore.set({ kind: 'company', organizationId: o.organization_id, chosen: true }); navigate('/business') }}>
+              onClick={() => { profileStore.set({ kind: 'company', organizationId: o.organization_id, chosen: true }); navigate(homeOf(o)) }}>
               <span><Icon name="building" /></span>
-              <div><b>{o.display_name}</b><p>{o.role ? t('Rôle : {role}', { role: o.role }) : t('Membre')}{o.verification_status ? t(' · vérification : {verification_status}', { verification_status: o.verification_status }) : ''}</p></div>
+              <div><b>{o.display_name}</b><p>{t(usageLabel(o))} · {o.role ? t('Rôle : {role}', { role: o.role }) : t('Membre')}{o.verification_status ? t(' · vérification : {verification_status}', { verification_status: o.verification_status }) : ''}</p></div>
               {profile.organizationId === o.organization_id && <Icon name="check" />}
             </button>
           ))}
@@ -140,6 +140,7 @@ function CompanySection() {
       )}
       {loaded && !orgs.length && <p className="muted-line">{failed ? t('Les organisations n’ont pas pu être lues.') : t('Ton compte n’est membre d’aucune organisation.')}</p>}
       <p className="muted-line">{t('Le serveur identifie toujours ton compte par ta session : ce choix n’accorde aucun droit supplémentaire.')}</p>
+      <div className="privacy-note"><Icon name="layers" /><p><b>{t('Compte entreprise pour les achats')}</b><br />{t('Enregistre ton entreprise pour consulter plusieurs fournisseurs et comparer leurs pro forma.')}<br /><Link to="/procurement/register">{t('Créer un compte entreprise')}</Link></p></div>
       <div className="privacy-note"><Icon name="building" /><p><b>{t('Devenir fournisseur')}</b><br />{t('Inscris ton entreprise, envoie ses documents et soumets-la : l’équipe Trezutil la vérifie. Une fois inscrite, elle apparaît ici.')}<br /><Link to="/supplier">{t('Inscrire mon entreprise →')}</Link></p></div>
     </>
   )

@@ -5,8 +5,8 @@ import { useSession } from '@/lib/session'
 import { isStaff } from '@/api/admin'
 import { setTheme, useTheme, type Theme } from '@/lib/theme'
 import { conversationStore, type Conversation } from '@/conversation/store'
-import { profileStore, useOrganizations } from '@/shell/profile'
-import { BUSINESS_MENU, isBusinessEntry, roleLabel } from '@/business/nav'
+import { homeOf, profileStore, usageLabel, useOrganizations, type Account } from '@/shell/profile'
+import { businessMenu, isBusinessEntry, roleLabel } from '@/business/nav'
 import { Icon } from '@/ui/Icon'
 import { dayLabel, initials, Logo } from '@/ui/kit'
 import { LANGUAGES, switchLanguage, t, useLang } from '@/lib/i18n'
@@ -33,7 +33,7 @@ interface Props {
  * "change account" / "sign out". Signing out clears this device's session (and Google's automatic re-selection).
  */
 export function ProfileMenu({ name, subtitle, account, orgs, activeOrg, collapsed, onNavigate }: {
-  name: string; subtitle: string; account: string; orgs: { organization_id: string; display_name: string; role?: string }[]
+  name: string; subtitle: string; account: string; orgs: Account[]
   activeOrg: string; collapsed: boolean; onNavigate: () => void
 }) {
   const navigate = useNavigate()
@@ -53,11 +53,11 @@ export function ProfileMenu({ name, subtitle, account, orgs, activeOrg, collapse
   const go = (to: string) => { setOpen(false); onNavigate(); navigate(to) }
   const leave = (to: string) => { setOpen(false); onNavigate(); signOut(); navigate(to) }
   const { pathname } = useLocation()
-  // Acting as a business opens its space; going back to oneself leaves it.
-  const choose = (organizationId: string) => {
-    profileStore.set(organizationId ? { kind: 'company', organizationId, chosen: true } : { kind: 'personal', organizationId: '', chosen: true })
+  // Acting as a company opens its space; going back to oneself leaves it.
+  const choose = (company?: Account) => {
+    profileStore.set(company ? { kind: 'company', organizationId: company.organization_id, chosen: true } : { kind: 'personal', organizationId: '', chosen: true })
     setOpen(false)
-    if (organizationId) { onNavigate(); navigate('/business') } else if (pathname.startsWith('/business') || pathname.startsWith('/supplier/')) { onNavigate(); navigate('/') }
+    if (company) { onNavigate(); navigate(homeOf(company)) } else if (['/business', '/supplier/', '/procurement'].some((p) => pathname.startsWith(p))) { onNavigate(); navigate('/') }
   }
   return (
     <div className="profile-box" ref={box}>
@@ -75,15 +75,16 @@ export function ProfileMenu({ name, subtitle, account, orgs, activeOrg, collapse
           {orgs.length > 0 && (
             <>
               <div className="menu-sep" role="separator" />
-              <button type="button" role="menuitemradio" aria-checked={!activeOrg} onClick={() => choose('')}><Icon name="user" size={15} />{t('Profil personnel')}{!activeOrg && <Icon name="check" size={15} />}</button>
+              <button type="button" role="menuitemradio" aria-checked={!activeOrg} onClick={() => choose()}><Icon name="user" size={15} />{t('Profil personnel')}{!activeOrg && <Icon name="check" size={15} />}</button>
               {orgs.map((o) => (
-                <button type="button" role="menuitemradio" key={o.organization_id} aria-checked={activeOrg === o.organization_id} onClick={() => choose(o.organization_id)}>
-                  <Icon name="building" size={15} />{o.display_name}{activeOrg === o.organization_id && <Icon name="check" size={15} />}
+                <button type="button" role="menuitemradio" key={o.organization_id} aria-checked={activeOrg === o.organization_id} onClick={() => choose(o)}>
+                  <Icon name="building" size={15} /><span className="menu-account">{o.display_name}<small>{t(usageLabel(o))}</small></span>{activeOrg === o.organization_id && <Icon name="check" size={15} />}
                 </button>
               ))}
             </>
           )}
           <div className="menu-sep" role="separator" />
+          <button type="button" role="menuitem" onClick={() => go('/procurement/register')}><Icon name="plus" size={15} />{t('Créer un compte entreprise')}</button>
           <button type="button" role="menuitem" onClick={() => go('/settings/profile')}><Icon name="user" size={15} />{t('Mon profil')}</button>
           <button type="button" role="menuitem" onClick={() => go('/settings/credits')}><Icon name="wallet" size={15} />{t('Crédits et usage')}</button>
           <button type="button" role="menuitem" onClick={() => go('/settings')}><Icon name="settings" size={15} />{t('Paramètres')}</button>
@@ -115,10 +116,10 @@ export function ProfileMenu({ name, subtitle, account, orgs, activeOrg, collapse
 }
 
 /** The menu of the business the person acts as, in place of the personal one. */
-function BusinessNav({ collapsed, pathname, onNavigate }: { collapsed: boolean; pathname: string; onNavigate: () => void }) {
+function BusinessNav({ company, collapsed, pathname, onNavigate }: { company: Account; collapsed: boolean; pathname: string; onNavigate: () => void }) {
   return (
     <nav className="commercial-nav side-business" aria-label={t('Espace entreprise')}>
-      {BUSINESS_MENU.map((g) => (
+      {businessMenu(company).map((g) => (
         <div key={g.group}>
           {!collapsed && <p className="side-label">{t(g.group)}</p>}
           {g.items.map((item) => {
@@ -211,7 +212,7 @@ export function Sidebar({ collapsed, onCollapse, mobileOpen, onClose, conversati
     return q ? list.filter((c) => norm(c.title).includes(q) || c.turns.some((x) => norm(x.text).includes(q))) : list
   }, [conversations, query])
 
-  const commercial = commercialMenu({ supplier: orgs.length > 0, activeOperations, onAlerts: () => { onNotifications(); onClose() } })
+  const commercial = commercialMenu({ supplier: orgs.some((o) => o.sells), activeOperations, onAlerts: () => { onNotifications(); onClose() } })
 
   const org = profile.kind !== 'personal' ? orgs.find((o) => o.organization_id === profile.organizationId) : undefined
   const name = org?.display_name || user?.display_name || user?.phone || ''
@@ -236,7 +237,7 @@ export function Sidebar({ collapsed, onCollapse, mobileOpen, onClose, conversati
       </div>
 
       <div className="history">
-        {org && <BusinessNav collapsed={collapsed} pathname={pathname} onNavigate={onClose} />}
+        {org && <BusinessNav company={org} collapsed={collapsed} pathname={pathname} onNavigate={onClose} />}
         {!collapsed && <p className="side-label">{t('Conversations')}</p>}
         {!collapsed && visible.length === 0 && <p className="history-empty">{query ? t('Aucune conversation ne correspond.') : t('Tes conversations apparaîtront ici.')}</p>}
         {visible.slice(0, 50).map((c) => {

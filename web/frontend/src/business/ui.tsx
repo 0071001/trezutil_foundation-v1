@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { toApiError, type ApiError } from '@/api/client'
-import { MANAGER_ROLES, type SellerOrganization } from '@/api/seller'
+import { MANAGER_ROLES } from '@/api/seller'
 import { formatMinor } from '@/lib/format'
 import { useSession } from '@/lib/session'
 import type { AsyncState } from '@/lib/useAsync'
-import { profileStore, useOrganizations } from '@/shell/profile'
+import { profileStore, useOrganizations, type Account } from '@/shell/profile'
 import { Icon } from '@/ui/Icon'
 import { Empty, ErrorNote, Loading } from '@/ui/kit'
 import { t, tx } from '@/lib/i18n'
@@ -17,7 +17,7 @@ import '@/styles/business.css'
  */
 
 export interface Business {
-  org: SellerOrganization
+  org: Account
   /** Owner, admin or manager: may change offers, orders and the business. The server checks it on every call. */
   manager: boolean
   reload: () => void

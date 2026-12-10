@@ -36,6 +36,9 @@ a.side-action { color: var(--text-2); }
 .menu button, .menu a { border: 0; background: transparent; height: 36px; padding: 0 10px; border-radius: 7px; display: flex; align-items: center; gap: 9px; font-size: var(--fs-14-5, 14.5px); color: var(--text-2); text-align: left; text-decoration: none; white-space: nowrap; }
 .menu button:hover, .menu a:hover { background: var(--soft); color: var(--ink); }
 .menu .danger { color: var(--red); }
+.menu button .menu-account { display: grid; min-width: 0; line-height: 1.25; flex: 1; }
+.menu button .menu-account small { color: var(--muted, var(--text-2)); font-size: .75rem; }
+.menu button:has(.menu-account) { height: auto; min-height: 44px; padding-block: 4px; }
 .top-title-wrap { position: relative; min-width: 0; }
 .top-title-wrap .menu { left: 0; right: auto; }
 button.top-title { border: 0; background: transparent; padding: 6px 8px; border-radius: 8px; color: var(--ink); max-width: min(56vw, 560px); }

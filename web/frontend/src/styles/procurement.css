@@ -52,6 +52,9 @@ a.pc-request:focus-visible { outline: 2px solid var(--green); outline-offset: 2p
 .pc-company .pc-chips { margin-top: 14px; }
 .pc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .pc-actions:empty { display: none; }
+.pc-switch { justify-content: center; }
+.pc-card .biz-form { border: 0; padding: 0; margin: 0; background: transparent; box-shadow: none; }
+.pc-card .biz-form > .full { grid-column: 1 / -1; }
 .pc-actions > * { min-height: 44px; text-decoration: none; }
 .pc-actions > .primary-btn { flex: 1 1 100%; justify-content: center; }
 .pc-company .pc-actions > .secondary-btn { flex: 1 1 140px; justify-content: center; }

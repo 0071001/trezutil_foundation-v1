@@ -22,7 +22,6 @@ export function commercialMenu({ supplier, activeOperations, onAlerts, alerts = 
     { icon: 'orders', label: t('Achats et commandes'), to: '/purchases' },
     { icon: 'calendar', label: t('Réservations et organisation'), to: '/purchases?tab=bookings' },
     { icon: 'building', label: t('Fournisseurs'), to: '/suppliers' },
-    { icon: 'layers', label: t('Achats d’entreprise'), to: '/procurement' },
     // A supplier answers price requests and publishes its offers.
     ...(supplier ? [{ icon: 'handshake', label: t('Demandes de prix'), to: '/supplier/requests' }, { icon: 'layers', label: t('Mes offres'), to: '/supplier/offers' }, { icon: 'orders', label: t('Pro forma demandées'), to: '/proforma' }] as CommercialItem[] : []),
     { icon: 'refresh', label: t('Automatisations'), to: '/automations' },

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { conversationStore } from '@/conversation/store'
 import { profileStore } from '@/shell/profile'
 import { me, mockApi, renderAt, signIn, type MockCall } from '@/test/utils'
-import { BUSINESS_ENTRIES } from '@/business/nav'
+import { businessMenu } from '@/business/nav'
 
 /* The business space against a mocked gateway. Every reply below is TEST DATA shaped like the server's answers. */
 
@@ -51,7 +51,7 @@ describe('business space', () => {
     for (const label of ['Tableau de bord', 'Commandes clients', 'Demandes de prix', 'Offres et prix', 'Stock', 'Clients', 'Finances', 'Équipe', 'Livraisons', 'Statistiques']) {
       expect(within(menu).getByRole('link', { name: label })).toBeInTheDocument()
     }
-    expect(within(menu).getAllByRole('link')).toHaveLength(BUSINESS_ENTRIES.length)
+    expect(within(menu).getAllByRole('link')).toHaveLength(businessMenu({ sells: true, buys: false, role: 'owner' }).flatMap((g) => g.items).length)
     expect(screen.queryByRole('navigation', { name: 'Espace commercial' })).not.toBeInTheDocument()
   })
 

@@ -11,7 +11,7 @@ import { dayLabel, Logo } from '@/ui/kit'
 import { Icon } from '@/ui/Icon'
 import { commercialMenu, isActiveEntry } from '@/shell/menu'
 import { profileStore, useOrganizations } from '@/shell/profile'
-import { BUSINESS_MENU, isBusinessEntry, roleLabel } from '@/business/nav'
+import { businessMenu, isBusinessEntry, roleLabel } from '@/business/nav'
 import { ProfileMenu } from '@/shell/Sidebar'
 import { useWorkspace } from '@/shell/workspace'
 
@@ -56,7 +56,7 @@ export function Drawer({ close }: { close: () => void }) {
   const org = profile.kind !== 'personal' ? orgs.find((o) => o.organization_id === profile.organizationId) : undefined
   const name = org?.display_name || user?.display_name || user?.phone || ''
   const commercial = commercialMenu({
-    supplier: orgs.length > 0, alerts: unread, onAlerts: () => go('/notifications'),
+    supplier: orgs.some((o) => o.sells), alerts: unread, onAlerts: () => go('/notifications'),
     activeOperations: (missions.data ?? []).filter((m) => m.status === 'active').length,
   })
   const balance = credits.data && (credits.data.opened || credits.data.meteringActive) ? t('{n} crédits', { n: credits.data.balance }) : t('Profil personnel')
@@ -72,7 +72,7 @@ export function Drawer({ close }: { close: () => void }) {
         <div className="mx-history">
           {org && (
             <nav className="mx-commercial" aria-label={t('Espace entreprise')}>
-              {BUSINESS_MENU.map((g) => (
+              {businessMenu(org).map((g) => (
                 <div key={g.group}>
                   <p className="mx-nav-label">{t(g.group)}</p>
                   {g.items.map((item) => {

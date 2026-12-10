@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { analyticsApi } from '@/api/analytics'
 import { isOpen, supplierRequestsApi } from '@/api/negotiations'
 import { sellerApi } from '@/api/seller'
@@ -78,5 +78,5 @@ function Board({ org }: Business) {
 }
 
 export function Dashboard() {
-  return <BusinessPage title={t('Tableau de bord')} lede={t('L’activité de ton entreprise et ce qui attend ta réponse.')}>{(b) => <Board {...b} />}</BusinessPage>
+  return <BusinessPage title={t('Tableau de bord')} lede={t('L’activité de ton entreprise et ce qui attend ta réponse.')}>{(b) => (b.org.sells ? <Board {...b} /> : <Navigate to="/procurement" replace />)}</BusinessPage>
 }

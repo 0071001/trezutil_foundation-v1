@@ -7,7 +7,7 @@ import { useSession } from '@/lib/session'
 import { useAsync } from '@/lib/useAsync'
 import { useConversations } from '@/conversation/store'
 import { useNotices } from '@/notifications/notifications'
-import { useOrganizations } from '@/shell/profile'
+import { homeOf, profileStore, usageLabel, useOrganizations } from '@/shell/profile'
 import { useWorkspace } from '@/shell/workspace'
 import { t, tn } from '@/lib/i18n'
 import { Group, ListRow, Screen } from '@/mobile/ui'
@@ -26,6 +26,7 @@ export function Profile() {
   const { missions, orders } = useWorkspace()
   const { unread } = useNotices(conversations, missions.data ?? [], orders.data ?? [])
   const { orgs } = useOrganizations(signedIn)
+  const current = profileStore.use()
   const credits = useAsync(() => creditsApi.mine(), [signedIn], signedIn)
   const negotiations = useAsync(() => negotiationsApi.list(), [signedIn], signedIn)
   const toDecide = (negotiations.data ?? []).filter((n) => n.status === 'awaiting_decision').length
@@ -59,9 +60,16 @@ export function Profile() {
             <ListRow icon="bell" title={t('Notifications')} detail={unread ? tn(unread, '{n} nouvelle', '{n} nouvelles') : t('Rien de nouveau')} onClick={() => navigate('/notifications')} />
           </Group>
           <Group>
+            {orgs.map((o) => (
+              <ListRow key={o.organization_id} icon="briefcase" accent={current.kind === 'company' && current.organizationId === o.organization_id} title={o.display_name} detail={t(usageLabel(o))}
+                onClick={() => { profileStore.set({ kind: 'company', organizationId: o.organization_id, chosen: true }); navigate(homeOf(o)) }} />
+            ))}
+            <ListRow icon="file" title={t('Créer un compte entreprise')} onClick={() => navigate('/procurement/register')} />
+          </Group>
+          <Group>
             <ListRow icon="package" title={t('Commandes et réservations')} detail={orders.data ? tn(orders.data.length, '{n} commande', '{n} commandes') : undefined} onClick={() => navigate('/purchases')} />
             <ListRow icon="check" accent={toDecide > 0} title={t('Négociations')} detail={toDecide ? tn(toDecide, '{n} négociation à trancher', '{n} négociations à trancher') : undefined} onClick={() => navigate('/negotiations')} />
-            {orgs.length > 0 ? (
+            {orgs.some((o) => o.sells) ? (
               <>
                 <ListRow icon="file" title={t('Demandes de prix')} onClick={() => navigate('/supplier/requests')} />
                 <ListRow icon="package" title={t('Mes offres')} onClick={() => navigate('/supplier/offers')} />

@@ -27,7 +27,7 @@ import { BusinessDeliveries } from '@/business/Deliveries'
 import { BusinessOffers, BusinessStock } from '@/business/Catalogue'
 import { BusinessAnalytics, BusinessCustomers, BusinessFinance } from '@/business/Money'
 import { BusinessSettings, BusinessTeam, BusinessUsage } from '@/business/Company'
-import { ProcurementHome } from '@/procurement/Home'
+import { ProcurementCompany, ProcurementHome, ProcurementRegister } from '@/procurement/Home'
 import { NewProcurement } from '@/procurement/NewRequest'
 import { ProcurementRequest } from '@/procurement/Request'
 import { ProcurementMinutes } from '@/procurement/Pv'
@@ -102,6 +102,8 @@ export function AppRoutes() {
         <Route path="business/team" element={<BusinessTeam />} />
         <Route path="procurement" element={<ProcurementHome />} />
         <Route path="procurement/new" element={<NewProcurement />} />
+        <Route path="procurement/register" element={<ProcurementRegister />} />
+        <Route path="procurement/company" element={<ProcurementCompany />} />
         <Route path="procurement/:id" element={<ProcurementRequest />} />
         <Route path="proforma" element={<ProFormaList />} />
         <Route path="proforma/:id" element={<ProFormaInvitation />} />

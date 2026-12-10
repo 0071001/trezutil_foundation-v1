@@ -32,6 +32,8 @@ function titleOf(pathname: string, conversationTitle: string | undefined): strin
   if (pathname.startsWith('/c/')) return conversationTitle ?? t('Conversation')
   const business = pathname.startsWith('/business') && BUSINESS_ENTRIES.find((e) => isBusinessEntry(e.to, pathname))
   if (business) return t(business.label)
+  if (pathname === '/procurement/register') return t('Compte entreprise')
+  if (pathname === '/procurement/company') return t('Fiche et règles d’achat')
   if (pathname.startsWith('/procurement')) return t('Mes achats')
   if (pathname.startsWith('/proforma')) return t('Pro forma demandées')
   if (pathname.startsWith('/operations')) return t('Opérations')
