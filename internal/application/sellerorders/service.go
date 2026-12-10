@@ -47,6 +47,12 @@ type Options struct {
 	Phone func(ctx context.Context, userID string) string
 }
 
+// seller is an open order with the member the actor's answers are carried out as.
+type seller struct {
+	order domain.SellerOrder
+	as    string
+}
+
 // Service follows paid orders for their sellers.
 type Service struct {
 	repo    domain.SellerOrderRepository
@@ -120,43 +126,101 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 
 // Find is the unfinished order with this reference among those the actor sells.
 func (s *Service) Find(ctx context.Context, actorID, ref string) (*domain.SellerOrder, error) {
-	list, err := s.Mine(ctx, actorID)
+	o, _, err := s.find(ctx, actorID, ref)
+	return o, err
+}
+
+func (s *Service) find(ctx context.Context, actorID, ref string) (*domain.SellerOrder, string, error) {
+	list, err := s.mine(ctx, actorID)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	ref = strings.ToUpper(strings.TrimPrefix(strings.TrimSpace(ref), "#"))
 	for i := range list {
-		if Ref(list[i].OrderID) == ref {
-			return &list[i], nil
+		if Ref(list[i].order.OrderID) == ref {
+			return &list[i].order, list[i].as, nil
 		}
 	}
-	return nil, domain.ErrSellerOrderNotFound
+	return nil, "", domain.ErrSellerOrderNotFound
 }
 
 // Mine lists the unfinished orders the actor sells.
 func (s *Service) Mine(ctx context.Context, actorID string) ([]domain.SellerOrder, error) {
+	list, err := s.mine(ctx, actorID)
+	var out []domain.SellerOrder
+	for _, l := range list {
+		out = append(out, l.order)
+	}
+	return out, err
+}
+
+// mine: a member who may manage the business answers as themself. The shop's own number may answer that shop's orders
+// too, because the business declared it as such; its answers are carried out as a managing member.
+func (s *Service) mine(ctx context.Context, actorID string) ([]seller, error) {
 	open, err := s.repo.Open(ctx, 500)
 	if err != nil {
 		return nil, err
 	}
-	allowed := map[string]bool{}
-	var out []domain.SellerOrder
+	actor := ""
+	if s.opts.Phone != nil {
+		actor = Number(s.opts.Phone(ctx, actorID))
+	}
+	member := map[string]bool{}
+	shop := map[string]string{} // store -> the member its number answers as, "" when the actor is not that number
+	var out []seller
 	for _, o := range open {
-		ok, seen := allowed[o.OrganizationID]
+		ok, seen := member[o.OrganizationID]
 		if !seen {
 			ok = s.members.CanManage(ctx, o.OrganizationID, actorID)
-			allowed[o.OrganizationID] = ok
+			member[o.OrganizationID] = ok
 		}
 		if ok {
-			out = append(out, o)
+			out = append(out, seller{order: o, as: actorID})
+			continue
+		}
+		if actor == "" {
+			continue
+		}
+		as, seen := shop[o.StoreID]
+		if !seen {
+			phone, keeper, err := s.repo.ShopKeeper(ctx, o.StoreID, o.OrganizationID)
+			if err != nil {
+				return nil, err
+			}
+			if Number(phone) == actor {
+				as = keeper
+			}
+			shop[o.StoreID] = as
+		}
+		if as != "" {
+			out = append(out, seller{order: o, as: as})
 		}
 	}
 	return out, nil
 }
 
+// Number reduces a phone number to its international digits, reading a local "0..." number as Congolese. Whole
+// numbers are compared, never their endings.
+func Number(phone string) string {
+	var b strings.Builder
+	for _, r := range phone {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	d := strings.TrimPrefix(b.String(), "00")
+	if len(d) == 10 && d[0] == '0' {
+		d = "243" + d[1:]
+	}
+	if len(d) < 9 {
+		return ""
+	}
+	return d
+}
+
 // Accept says the seller will serve the order; when says by when, and may come later.
 func (s *Service) Accept(ctx context.Context, actorID, ref, when string) (*domain.SellerOrder, error) {
-	o, err := s.Find(ctx, actorID, ref)
+	o, actorID, err := s.find(ctx, actorID, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +250,7 @@ func (s *Service) Accept(ctx context.Context, actorID, ref, when string) (*domai
 
 // Ready says the goods are packed: a courier is asked, or the buyer is told to come.
 func (s *Service) Ready(ctx context.Context, actorID, ref string) (*domain.SellerOrder, error) {
-	o, err := s.Find(ctx, actorID, ref)
+	o, actorID, err := s.find(ctx, actorID, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +272,7 @@ func (s *Service) Ready(ctx context.Context, actorID, ref string) (*domain.Selle
 
 // Handover closes a collection: the buyer shows their code. A delivery closes with the delivery's own code.
 func (s *Service) Handover(ctx context.Context, actorID, ref, code string) (*domain.SellerOrder, error) {
-	o, err := s.Find(ctx, actorID, ref)
+	o, actorID, err := s.find(ctx, actorID, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +298,7 @@ func (s *Service) Handover(ctx context.Context, actorID, ref, code string) (*dom
 
 // Refuse gives up an order not yet accepted, with the reason the buyer will read; the money goes back.
 func (s *Service) Refuse(ctx context.Context, actorID, ref, reason string) (*domain.SellerOrder, error) {
-	o, err := s.Find(ctx, actorID, ref)
+	o, actorID, err := s.find(ctx, actorID, ref)
 	if err != nil {
 		return nil, err
 	}

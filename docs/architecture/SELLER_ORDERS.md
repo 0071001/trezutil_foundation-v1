@@ -17,7 +17,7 @@ Every paid order that is not a meal (meals: [FOOD_ORDERING.md](FOOD_ORDERING.md)
 
 ## Rules
 
-- Alerts go to the store's number and the owners' numbers. Answering needs a number whose account may manage the organization.
+- Alerts go to the store's number and the owners' numbers. A member who may manage the business answers as themself. The shop's own number may answer that shop's orders too: its answers are carried out as a managing member (owner first); a business without one cannot be answered.
 - Only orders paid in the last 24 hours are picked up, so a first start does not announce old ones.
 - An unanswered order is recalled once (`SELLER_ORDER_REMINDER_MINUTES`, 120). **Silence refunds nothing.**
 - Refusal is only possible before acceptance.

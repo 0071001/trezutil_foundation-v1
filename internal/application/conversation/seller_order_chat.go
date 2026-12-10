@@ -88,8 +88,8 @@ func (p *ConversationProcessor) sellerOrderChat(ctx context.Context, conv *domai
 				return nil, false
 			}
 			return answer(p.sellerReply(cx, fmt.Sprintf(tr(cx.Language,
-				"I find no open order %s among yours. Answer from the number of your Trezutil seller account.",
-				"Je ne trouve pas de commande %s en cours parmi les vôtres. Répondez depuis le numéro de votre compte vendeur Trezutil."), ref)))
+				"I find no open order %s among yours. Answer from your shop's number or your seller account's.",
+				"Je ne trouve pas de commande %s en cours parmi les vôtres. Répondez depuis le numéro de votre boutique ou de votre compte vendeur."), ref)))
 		}
 		cx.SellerOrder = nil
 		return answer(p.sellerCommand(ctx, cx, req.Actor.ID, o, verb, rest))

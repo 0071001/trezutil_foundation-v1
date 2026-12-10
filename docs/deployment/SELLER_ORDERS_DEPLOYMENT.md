@@ -8,7 +8,7 @@ Branch `feature/automations`. Migrations **000060** (payouts) and **000061** (se
 - `HANDOVER_CODE_SECRET`, `DELIVERY_WHATSAPP_TEMPLATE` and its language are set.
 - 57 GB free; recent backups present (`deploy.sh` takes another before migrating).
 - No order paid in the last 24 h, so the first start announces nothing. Two orders paid on 2026-11-30 and 12-01 (`CE8A15`, `656C6E`) are still `paid`: they will not be announced and need a person.
-- 46 of 47 stores have an owner without a phone number on their account: their alert reaches the store number, but that number cannot answer unless its account may manage the business.
+- 46 of 47 stores have no active owner, and the 47 stores share three numbers (very likely demonstration data). Without an owner, admin or manager their orders cannot be answered, yet their offers can be ordered: decide what to do with them.
 
 ## Steps
 

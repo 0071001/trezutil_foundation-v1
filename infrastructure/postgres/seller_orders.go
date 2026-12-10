@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -149,6 +150,25 @@ func (s *SellerOrderStore) SellerPhones(ctx context.Context, storeID, organizati
 		out = append(out, phone)
 	}
 	return out, rows.Err()
+}
+
+func (s *SellerOrderStore) ShopKeeper(ctx context.Context, storeID, organizationID string) (string, string, error) {
+	var phone, member string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT st.phone, m.user_id::text
+		FROM stores st
+		JOIN organization_members m ON m.organization_id = st.organization_id AND m.status = 'active' AND m.membership_role IN ('owner', 'admin', 'manager')
+		JOIN users u ON u.id = m.user_id AND u.status <> 'suspended'
+		WHERE st.id = $1 AND st.organization_id = $2
+		ORDER BY CASE m.membership_role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, m.created_at
+		LIMIT 1`, storeID, organizationID).Scan(&phone, &member)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("failed to read the shop's number: %w", err)
+	}
+	return phone, member, nil
 }
 
 // RefundsDue and SettleRefund let the payment service refund refused orders (payment.FoodRefundQueue).

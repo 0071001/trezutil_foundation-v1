@@ -60,6 +60,9 @@ type SellerOrderRepository interface {
 	Reminded(ctx context.Context, orderID string) error
 	// SellerPhones are the numbers to alert: the store's and its owners'.
 	SellerPhones(ctx context.Context, storeID, organizationID string) ([]string, error)
+	// ShopKeeper is the store's number and the member answers from it are recorded as (an owner first); both empty
+	// when the business has no active member who may manage it.
+	ShopKeeper(ctx context.Context, storeID, organizationID string) (phone, memberID string, err error)
 }
 
 // ChatSellerOrder is a question waiting for the seller's answer in the chat: when it will be ready, or why not.

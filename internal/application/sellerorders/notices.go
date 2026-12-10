@@ -3,7 +3,6 @@ package sellerorders
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/trezutil/trezutil/internal/domain"
 )
@@ -38,12 +37,7 @@ func (s *Service) toSellers(ctx context.Context, o domain.SellerOrder, kind, tex
 	var out []Notice
 	seen := map[string]bool{}
 	for _, phone := range phones {
-		digits := strings.Map(func(r rune) rune {
-			if r >= '0' && r <= '9' {
-				return r
-			}
-			return -1
-		}, phone)
+		digits := Number(phone)
 		if digits == "" || seen[digits] {
 			continue
 		}

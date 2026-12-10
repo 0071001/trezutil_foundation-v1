@@ -15,6 +15,8 @@ import (
 	"github.com/trezutil/trezutil/internal/domain"
 )
 
+const shopPhoneAccount = "00000000-0000-0000-0000-00000000f00d"
+
 func TestSellerOrders_OnTheRealSchema(t *testing.T) {
 	f := newHotelFixture(t)
 	ctx := context.Background()
@@ -31,8 +33,18 @@ func TestSellerOrders_OnTheRealSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := postgres.NewSellerOrderStore(db)
+	// The shop has its own number, held by an account that is not a member of the business.
+	exec(t, f.db, `UPDATE stores SET phone = '0899 000 111' WHERE id = $1`, hStoreA)
 	svc, err := sellerorders.New(store, flow, food.NewDeliveries(parcels), members, sellerorders.Options{
-		Secret: secret, Phone: func(context.Context, string) string { return "+243810000009" }})
+		Secret: secret, Phone: func(_ context.Context, userID string) string {
+			switch userID {
+			case shopPhoneAccount:
+				return "+243899000111"
+			case hOwnerB:
+				return "+243899000112"
+			}
+			return "+243810000009"
+		}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,6 +187,21 @@ func TestSellerOrders_OnTheRealSchema(t *testing.T) {
 	if n, err := store.SettleRefund(ctx, refused, domain.RefundDone); err != nil || n != 1 {
 		t.Fatalf("settle: %d %v", n, err)
 	}
+	// The shop's number answers its orders, carried out as the business's owner; a near number does not.
+	shopOrder := paidOrder("shop", nil)
+	if _, err := svc.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Accept(ctx, hOwnerB, sellerorders.Ref(shopOrder), ""); !errors.Is(err, domain.ErrSellerOrderNotFound) {
+		t.Fatalf("a near number accepted: %v", err)
+	}
+	if _, err := svc.Accept(ctx, shopPhoneAccount, sellerorders.Ref(shopOrder), "demain"); err != nil {
+		t.Fatalf("the shop's number: %v", err)
+	}
+	if o, _ := orderRepo.FindByID(ctx, shopOrder); o.Status != domain.OrderStatusProcessing {
+		t.Fatalf("order: %s", o.Status)
+	}
+
 	exec(t, f.db, `UPDATE orders SET status = 'confirmed' WHERE id = $1`, web)
 	if _, err := svc.Sweep(ctx); err != nil {
 		t.Fatal(err)
