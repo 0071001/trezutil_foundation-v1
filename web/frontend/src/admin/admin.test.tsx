@@ -109,3 +109,26 @@ describe('Control Center negotiations', () => {
     expect(calls.filter((c) => c.path.startsWith('/admin/negotiations') && c.method !== 'GET')).toEqual([])
   })
 })
+
+describe('Control Center analytics', () => {
+  const totals = (k: number) => ({ orders: 4 * k, reservations: k, conversations: 9 * k, new_users: 3 * k, new_listings: 2 * k, customers: 2 * k, returning_customers: k, revenue: { USD: 125000 * k } })
+  const body = {
+    generated_at: '2026-12-14T10:00:00Z', timezone: 'Africa/Kinshasa', days: 30, from: '2026-11-15', to: '2026-12-14', revenue_currencies: ['USD'],
+    current: totals(2), previous: totals(1),
+    orders: [{ date: '2026-12-13', count: 1 }, { date: '2026-12-14', count: 3 }], revenue: [{ date: '2026-12-13', amounts: { USD: 1000 } }, { date: '2026-12-14', amounts: { USD: 3000 } }],
+    reservations: [], new_listings: [], new_users: [], conversations: [],
+    orders_by_status: { paid: 5, cancelled: 1 }, reservations_by_status: {}, listings_by_status: { published: 17 }, published_listings_by_vertical: { RETAIL: 12 }, users_by_role: { customer: 38 },
+    top_organizations: [{ id: 'o1', name: 'Depot Limete', orders: 5, units: 40, revenue: { USD: 250000 } }],
+  }
+
+  it('shows the platform figures per currency, with the period before, and changes nothing', async () => {
+    const { calls } = staffRoutes({ 'GET /admin/analytics': () => ({ body }) })
+    renderAt('/admin/analytics')
+    expect(await screen.findByRole('heading', { name: 'Analytics' })).toBeInTheDocument()
+    expect(await screen.findByText('Depot Limete')).toBeInTheDocument()
+    expect(screen.getByText('avant : 4')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: '7 jours' }))
+    await waitFor(() => expect(calls.some((c) => c.path.startsWith('/admin/analytics') && c.path.includes('days=7'))).toBe(true))
+    expect(calls.filter((c) => c.path.startsWith('/admin/analytics') && c.method !== 'GET')).toEqual([])
+  })
+})

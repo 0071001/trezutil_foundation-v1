@@ -351,3 +351,13 @@
 .cc-pick button { border: 0; background: none; text-align: left; padding: 6px 8px; border-radius: 6px; cursor: pointer; color: inherit; }
 .cc-pick button:hover { background: var(--soft); }
 .cc-stack { display: grid; gap: 16px; margin-top: 16px; }
+.cc-daybars-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; padding: 18px; }
+.cc-daybars { margin: 0; display: grid; gap: 8px; }
+.cc-daybars figcaption { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.cc-daybars figcaption span { color: var(--text-2); }
+.cc-daybars > div:first-of-type { height: 84px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--line); }
+.cc-daybars > div:first-of-type i { flex: 1; min-width: 1px; background: var(--green); border-radius: 2px 2px 0 0; opacity: .85; }
+.cc-daybars-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.cc-quiet { padding: 14px 18px; }
+.cc-full { grid-column: 1 / -1; margin-top: 0; }
+.cc-line { display: block; }
