@@ -24,10 +24,12 @@ export const NAV = {
   fr: [
     { href: '/fr/comment-ca-marche/', label: 'Comment ça marche' },
     { href: '/fr/guides/', label: 'Guides' },
+    { href: '/fr/fournisseurs/', label: 'Fournisseurs' },
     { href: '/', label: 'Ouvrir Trezutil' },
   ],
   en: [
     { href: '/en/how-it-works/', label: 'How it works' },
+    { href: '/en/suppliers/', label: 'Suppliers' },
     { href: '/', label: 'Open Trezutil' },
   ],
 }

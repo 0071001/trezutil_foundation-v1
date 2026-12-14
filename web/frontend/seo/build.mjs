@@ -6,10 +6,11 @@ import { fileURLToPath } from 'node:url'
 import { frPages } from './content/fr.mjs'
 import { enPages } from './content/en.mjs'
 import { drafts } from './content/drafts.mjs'
+import { supplierPages } from './content/suppliers.mjs'
 import { check } from './quality.mjs'
 import { renderNotFound, renderPage, robotsTxt, sitemaps } from './render.mjs'
 
-export const pages = [...frPages, ...enPages]
+export const pages = [...frPages, ...enPages, ...supplierPages]
 
 export async function build(dist) {
   const problems = check(pages)

@@ -2387,4 +2387,5 @@ export const en: Record<string, string> = {
   "Offres publiées par secteur": "Published offers by sector",
   "Fermée": "Closed",
   "Vendeur": "Seller",
+  "Tu es fournisseur ou une entreprise ? Découvre Trezutil pour les entreprises": "Are you a supplier or a business? Discover Trezutil for businesses",
 }

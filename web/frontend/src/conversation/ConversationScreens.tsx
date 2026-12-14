@@ -12,7 +12,7 @@ import { OfferPanel } from '@/commerce/OfferPanel'
 import type { Offer } from '@/commerce/offers'
 import { Icon, type IconName } from '@/ui/Icon'
 import { Empty, ErrorNote, Loading } from '@/ui/kit'
-import { getLang, t, type Lang } from '@/lib/i18n'
+import { getLang, t, useLang, type Lang } from '@/lib/i18n'
 import { useMobile } from '@/lib/useMobile'
 import { MobileHome } from '@/mobile/MobileHome'
 import { AppHeader } from '@/mobile/ui'
@@ -54,6 +54,7 @@ function DesktopWelcome() {
   const [draft, setDraft] = useState('')
   const composer = useRef<ComposerHandle>(null)
   useEffect(() => { document.title = 'Trezutil' }, [])
+  const lang = useLang()
   const start = (text: string, attachments: TurnAttachment[]) => {
     const id = conversationStore.send(undefined, text, attachments)
     if (id) navigate(`/c/${id}`)
@@ -81,6 +82,8 @@ function DesktopWelcome() {
       <div className="welcome-composer">
         <Composer ref={composer} value={draft} onChange={setDraft} onSubmit={start} onVoice={() => navigate('/voice')} autoFocus />
       </div>
+      {/* A real page served by the gateway, not a screen of the app: a plain link. */}
+      <a className="welcome-suppliers" href={lang === 'en' ? '/en/suppliers/' : '/fr/fournisseurs/'}>{t('Tu es fournisseur ou une entreprise ? Découvre Trezutil pour les entreprises')}</a>
     </div>
   )
 }

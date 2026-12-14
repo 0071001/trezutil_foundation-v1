@@ -21,7 +21,7 @@ export function whatsappLink(lang) {
 /** Every visible word of a page, for the quality gate. */
 export function wordsOf(page) {
   const parts = [page.h1, page.intro ?? '']
-  for (const s of page.sections ?? []) parts.push(s.h2, ...(s.paragraphs ?? []), ...(s.list ?? []), ...(s.steps ?? []))
+  for (const s of page.sections ?? []) parts.push(s.h2, ...(s.paragraphs ?? []), ...(s.list ?? []), ...(s.steps ?? []), ...(s.cards ?? []).flatMap((c) => [c.title, c.text]))
   for (const f of page.faq ?? []) parts.push(f.q, f.a)
   return parts.join(' ').replace(/\]\([^)]*\)/g, ' ').replace(/[*\[\]]/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
 }
@@ -80,6 +80,32 @@ function cta(page) {
   return `<aside class="cta" aria-label="${esc(ui.cta)}"><p>${esc(ui.ctaText)}</p><a class="btn" href="/?src=seo&amp;page=${esc(page.id)}">${esc(ui.open)}</a>${wa ? `<a class="btn alt" rel="noopener" href="${esc(wa)}">${esc(ui.whatsapp)}</a>` : ''}</aside>`
 }
 
+/* The page for suppliers: a hero with the registration button, blocks of cards, numbered steps, questions, and the
+   button again. Same head, header and footer as every public page. */
+const SUPPLIER_CSS = `main.wide{max-width:980px}.hero{padding:30px 24px;border-radius:20px;background:var(--ink);color:#fff}.hero h1{margin:.2em 0 .4em;max-width:20ch}
+.hero p{color:#e2e8f0;max-width:62ch}.eyebrow{margin:0;font-size:13px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#4ade80!important}
+.hero .btn{background:#fff;color:var(--ink)}.hero .btn.alt{background:#15803d;color:#fff}.jump{display:flex;gap:10px;flex-wrap:wrap;padding:0;margin:18px 0 0;list-style:none}
+.jump a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-weight:600;font-size:15px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));padding:0;list-style:none}.grid li{margin:0;padding:18px;border:1px solid var(--line);border-top:4px solid var(--green);border-radius:14px}
+.grid h3{margin:0 0 .3em}.grid p{margin:0;color:var(--muted);font-size:15.5px}
+ol.path{list-style:none;padding:0;counter-reset:s;display:grid;gap:12px}ol.path li{counter-increment:s;position:relative;margin:0;padding:16px 16px 16px 64px;background:var(--soft);border-radius:14px}
+ol.path li::before{content:counter(s);position:absolute;left:16px;top:16px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:#fff;font-weight:700}
+section{scroll-margin-top:16px}`
+
+function renderSupplierBody(page) {
+  const wa = SITE.whatsapp ? `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(page.whatsapp.message)}` : null
+  const buttons = `<a class="btn" href="${esc(page.primary.href)}">${esc(page.primary.label)}</a>${wa ? `<a class="btn alt" rel="noopener" href="${esc(wa)}">${esc(page.whatsapp.label)}</a>` : ''}`
+  const sections = page.sections.map((s) => `<section id="${esc(s.id)}"><h2>${esc(s.h2)}</h2>${(s.paragraphs ?? []).map((p) => `<p>${inline(p)}</p>`).join('')}${
+    s.cards ? `<ul class="grid">${s.cards.map((c) => `<li><h3>${esc(c.title)}</h3><p>${inline(c.text)}</p></li>`).join('')}</ul>` : ''}${
+    s.steps ? `<ol class="path">${s.steps.map((l) => `<li>${inline(l)}</li>`).join('')}</ol>` : ''}</section>`).join('\n')
+  const faq = `<section><h2>${page.lang === 'fr' ? 'Questions fréquentes' : 'Frequently asked questions'}</h2>${page.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${inline(f.a)}</p></details>`).join('')}</section>`
+  return `<article><div class="hero"><p class="eyebrow">${esc(page.eyebrow)}</p><h1>${esc(page.h1)}</h1><p>${inline(page.intro)}</p><p>${buttons}</p></div>
+<ul class="jump">${page.sections.map((s) => `<li><a href="#${esc(s.id)}">${esc(s.h2)}</a></li>`).join('')}</ul>
+${sections}
+${faq}
+<aside class="cta"><p>${esc(page.primary.label)}</p>${buttons}</aside></article>`
+}
+
 export function renderPage(page, pagesById) {
   const ui = UI[page.lang]
   const url = absolute(page.path)
@@ -127,13 +153,13 @@ ${links.join('\n')}
 ${og.join('\n')}
 ${tw.join('\n')}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<style>${CSS}</style>
+<style>${CSS}${page.type === 'suppliers' ? SUPPLIER_CSS : ''}</style>
 <script type="application/ld+json">${JSON.stringify(jsonLd(page, pagesById))}</script>
 </head>
 <body>
 <a class="skip" href="#content">${esc(ui.skip)}</a>
 <header class="top"><div><a class="brand" href="/${page.lang}/" aria-label="${SITE.name}">trezutil<i>.</i></a><nav class="menu" aria-label="Menu">${menu}</nav></div></header>
-<main id="content"><article>
+${page.type === 'suppliers' ? `<main id="content" class="wide">${renderSupplierBody(page)}</main>` : `<main id="content"><article>
 ${crumbs}
 <h1>${esc(page.h1)}</h1>
 ${meta}
@@ -144,7 +170,7 @@ ${faq}
 </article>
 ${cta(page)}
 ${relatedHtml}
-</main>
+</main>`}
 <footer><div><span>${esc(ui.footer)}</span><span><a href="/${page.lang}/guides/">${esc(ui.guides)}</a> · <a href="/legal">${esc(ui.legal)}</a></span></div></footer>
 </body>
 </html>
