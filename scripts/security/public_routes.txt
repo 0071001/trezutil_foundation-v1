@@ -8,3 +8,4 @@ GET /api/v1/site/content
 GET /api/v1/food/nearby
 POST /api/v1/food/quote
 GET /api/v1/food/restaurants/{store_id}
+POST /api/v1/traffic/collect

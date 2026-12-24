@@ -8,6 +8,7 @@ import type { Offer } from '@/commerce/offers'
 import { t } from '@/lib/i18n'
 import { useSession } from '@/lib/session'
 import { errorText, newId } from '@/ui/kit'
+import { track } from '@/lib/traffic'
 
 /*
  * Ordering from an offer or from the cart. An order is created only when the person asks (it is "awaiting payment",
@@ -46,6 +47,7 @@ export function useBuy() {
     setBusy(true)
     try {
       const order = await ordersApi.create(offer.id, quantity, newId())
+      track('checkout', { vertical: offer.vertical })
       navigate(`/purchases/${order.id}`)
     } catch (err) {
       const e = toApiError(err)
@@ -63,6 +65,7 @@ export function useBuy() {
     try {
       const order = await ordersApi.createCart(group.items.map((i) => ({ listing_id: i.listingId, quantity: i.quantity })), newId())
       cart.removeMany(group.items.map((i) => i.listingId))
+      track('checkout')
       navigate(`/purchases/${order.id}`)
     } catch (err) {
       const e = toApiError(err)

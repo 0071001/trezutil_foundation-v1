@@ -10,6 +10,7 @@ import { approx, useExchangeRate } from '@/lib/exchangeRate'
 import { canBuy, cart, MAX_QUANTITY, useCart } from '@/commerce/cart'
 import { useBuy } from '@/commerce/useBuy'
 import { NegotiateDialog } from '@/negotiation/NegotiateDialog'
+import { track } from '@/lib/traffic'
 import { AvailabilityCheck, SimilarOffers } from '@/commerce/OfferExtras'
 import { isReservable } from '@/commerce/offers'
 
@@ -50,6 +51,8 @@ export function OfferPanel(props: PanelProps) {
 function OfferDetail({ offer, onClose, onAsk, onCompare, onSend, conversationId, onOpenOther, onBack }: PanelProps & { onOpenOther: (o: Offer) => void; onBack?: () => void }) {
   const rate = useExchangeRate()
   const listing = useAsync(() => listingsApi.get(offer.id), [offer.id])
+  // What people open says what they are interested in: the kind of offer.
+  useEffect(() => { track('offer_view', { vertical: offer.vertical }) }, [offer.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(false)
   const [negotiating, setNegotiating] = useState(false)

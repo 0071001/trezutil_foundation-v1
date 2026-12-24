@@ -40,6 +40,8 @@ import { RestaurantPage } from '@/food/RestaurantPage'
 import '@/styles/food.css'
 import '@/styles/headers.css'
 import { sectionOf } from '@/lib/section'
+import { trackView } from '@/lib/traffic'
+import { FestiveLayer } from '@/festive/Festive'
 
 // Screens most visitors never open are loaded when they are: the administration (its own charts and tables) and the live
 // delivery map (its map library) stay out of the first download, which is what a phone on a mobile network waits for.
@@ -59,9 +61,16 @@ function useSectionArt() {
  * (storefront, seller console, administration) lead home.
  */
 
+/** Reports each screen the visitor opens (see lib/traffic.ts for what is and is not measured). */
+function useAudience() {
+  const { pathname, search } = useLocation()
+  useEffect(() => { trackView(pathname, search) }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export function AppRoutes() {
   useRouteSeo()
   useSectionArt()
+  useAudience()
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
@@ -124,12 +133,19 @@ export function AppRoutes() {
   )
 }
 
+/** The festive decoration is for the public screens: not the administration, not a live tracking page. */
+function Festivities() {
+  const { pathname } = useLocation()
+  return /^\/(admin|suivi)(\/|$)/.test(pathname) ? null : <FestiveLayer />
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <I18nProvider>
         <SessionProvider>
           <AppRoutes />
+          <Festivities />
         </SessionProvider>
       </I18nProvider>
     </BrowserRouter>

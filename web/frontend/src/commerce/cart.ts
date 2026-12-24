@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Offer } from '@/commerce/offers'
+import { track } from '@/lib/traffic'
 
 /*
  * The cart: offers a person intends to buy, kept on this device until they order. Nothing is reserved or charged by
@@ -58,6 +59,7 @@ export const cart = {
   items: () => items,
   count: () => items.reduce((n, i) => n + i.quantity, 0),
   add(offer: Offer, quantity = 1) {
+    track('cart_add', { vertical: offer.vertical })
     const q = Math.max(1, Math.min(MAX_QUANTITY, Math.round(quantity)))
     const existing = items.find((i) => i.listingId === offer.id)
     if (existing) {

@@ -183,6 +183,8 @@
 .cc-bars > div { display: grid; grid-template-columns: 1fr auto; gap: 7px; }
 .cc-bars span { font-size: 13.5px; color: var(--text-2); text-transform: capitalize; }
 .cc-bars strong { font-size: 13.5px; }
+/* Audience labels are sentences and search terms: they keep their own case. */
+.cc-bars-plain span { text-transform: none; }
 .cc-bars i { grid-column: 1 / -1; height: 7px; border-radius: 4px; background: var(--soft2); overflow: hidden; }
 .cc-bars b { display: block; height: 100%; background: var(--green); border-radius: 4px; }
 

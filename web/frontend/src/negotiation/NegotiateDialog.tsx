@@ -6,6 +6,7 @@ import type { Offer } from '@/commerce/offers'
 import { formatMoney } from '@/lib/format'
 import { useSession } from '@/lib/session'
 import { Icon } from '@/ui/Icon'
+import { track } from '@/lib/traffic'
 import { ErrorNote } from '@/ui/kit'
 import { t } from '@/lib/i18n'
 
@@ -55,6 +56,7 @@ export function NegotiateDialog({ offers, conversationId, onClose }: { offers: O
         listing_ids: offers.map((o) => o.id), quantity, target_price: targetValue, max_price: ceilingValue,
         deadline_hours: hours, max_rounds: rounds, auto_counter: auto, conversation_id: conversationId,
       })
+      track('negotiate', { vertical: first.vertical })
       onClose()
       navigate(`/negotiations/${n.id}`)
     } catch (err) {

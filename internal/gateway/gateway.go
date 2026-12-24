@@ -86,6 +86,7 @@ func (g *Gateway) routes() []apiRoute {
 		{"/api/v1/sellers", "identity"},
 		{"/api/v1/stores", "identity"},
 		{"/api/v1/site", "identity"},
+		{"/api/v1/traffic", "identity"},
 		{"/api/v1/categories", "search"},
 		{"/api/v1/verticals", "search"},
 		{"/api/v1/conversations", "conversation"},

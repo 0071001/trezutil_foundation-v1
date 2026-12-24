@@ -3,6 +3,7 @@ import { RestaurantsAdmin } from '@/admin/RestaurantsAdmin'
 import { PayoutsAdmin } from '@/admin/PayoutsAdmin'
 import { NegotiationAdmin, NegotiationsAdmin } from '@/admin/NegotiationsAdmin'
 import { AnalyticsAdmin } from '@/admin/AnalyticsAdmin'
+import { TrafficAdmin } from '@/admin/TrafficAdmin'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { isStaff } from '@/api/admin'
@@ -61,6 +62,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   { group: tx('Plateforme'), items: [
     { label: tx('Taux de change'), icon: 'globe', to: 'exchange-rate' },
     { label: tx('Analytics'), icon: 'chart', to: 'analytics' },
+    { label: tx('Trafic'), icon: 'globe', to: 'traffic' },
   ] },
   { group: tx('Sécurité'), items: [
     { label: tx('Administrateurs et rôles'), icon: 'lock', to: 'staff' },
@@ -192,6 +194,7 @@ function Shell() {
             <Route path="restaurants" element={<RestaurantsAdmin />} />
             <Route path="payouts" element={<PayoutsAdmin />} />
             <Route path="analytics" element={<AnalyticsAdmin />} />
+            <Route path="traffic" element={<TrafficAdmin />} />
             <Route path="negotiations" element={<NegotiationsAdmin />} />
             <Route path="negotiations/:id" element={<NegotiationAdmin />} />
             <Route path="ai" element={<AIActivityPage />} />

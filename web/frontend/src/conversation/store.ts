@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { toApiError, type ApiError } from '@/api/client'
+import { track } from '@/lib/traffic'
 import { conversationsApi, type ConversationReply } from '@/api/conversations'
 import { forgetGuestVisit, guestVisit, keepForSignIn } from '@/conversation/continuity'
 import { newId } from '@/ui/kit'
@@ -200,6 +201,18 @@ function setStreaming(id: string, change: (s: { text: string; stage: string }) =
   set({ streaming: { ...state.streaming, [id]: change(current) } }, false)
 }
 
+/** A search that found offers says what the person is looking for: the kind of offer and the short term, no more. */
+function reportSearch(reply: ConversationReply, text: string) {
+  if (reply.action_type !== 'SEARCH_LISTINGS' || !reply.result_items.length) return
+  const counts = new Map<string, number>()
+  for (const item of reply.result_items) {
+    const v = String(item.vertical ?? item.Vertical ?? '')
+    if (v) counts.set(v, (counts.get(v) ?? 0) + 1)
+  }
+  const vertical = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+  track('search', { vertical, term: text })
+}
+
 async function deliver(id: string, turnId: string, text: string, key: string) {
   const conv = state.conversations.find((c) => c.id === id)
   if (!conv) return
@@ -209,6 +222,7 @@ async function deliver(id: string, turnId: string, text: string, key: string) {
   inFlight.set(id, controller)
   set({ pending: { ...state.pending, [id]: activityLabel(text) }, streaming: { ...state.streaming, [id]: { text: '', stage: '' } } }, false)
   const answered = (reply: ConversationReply) => {
+    reportSearch(reply, text)
     const answer: Turn = { id: newId(), role: 'assistant', text: reply.text, at: Date.now(), reply }
     updateFor(owner, id, (c) => ({ ...c, serverId: reply.conversation_id || c.serverId, updatedAt: Date.now(), turns: [...c.turns, answer] }))
   }

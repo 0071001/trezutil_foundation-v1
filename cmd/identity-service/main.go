@@ -21,6 +21,7 @@ import (
 	"github.com/trezutil/trezutil/internal/application/botguard"
 	"github.com/trezutil/trezutil/internal/application/payouts"
 	"github.com/trezutil/trezutil/internal/application/procurement"
+	"github.com/trezutil/trezutil/internal/application/traffic"
 	"github.com/trezutil/trezutil/internal/application/supplieronboarding"
 	"github.com/trezutil/trezutil/internal/domain"
 	"github.com/trezutil/trezutil/internal/infrastructure/audit"
@@ -162,6 +163,19 @@ func main() {
 		}
 	}()
 	mux.HandleFunc("GET /api/v1/stores", stores.GetStoreH)
+	// Audience measurement of the site and the app: no cookie, no stored address, an identifier that changes every day.
+	trafficStore := postgres.NewTrafficStore(db)
+	trafficHandler := api.NewTrafficHandler(traffic.NewCollector(trafficStore, []byte(common.Getenv("ANALYTICS_SALT", "traffic:"+jwtCfg.SecretKey))),
+		trafficStore, userRepo, common.Getenv("PUBLIC_WEB_URL", ""), api.CountryHeaderFromEnv(), logger)
+	trafficHandler.Register(mux)
+	go func() {
+		trafficHandler.RunPurge(context.Background())
+		t := time.NewTicker(24 * time.Hour)
+		defer t.Stop()
+		for range t.C {
+			trafficHandler.RunPurge(context.Background())
+		}
+	}()
 	// Administration console API: every route checks the caller's role itself.
 	adminRepo := postgres.NewAdminRepository(db)
 	admin := api.NewAdminHandler(adminRepo, userRepo).

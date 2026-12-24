@@ -1,0 +1,44 @@
+/* The festive layer (festive/Festive.tsx): only present during the season, decorative, never in the way. */
+.festive { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+
+.festive-garland { position: absolute; top: 0; left: 0; right: 0; height: 18px; display: flex; justify-content: space-around; align-items: flex-start; }
+.festive-garland::before { content: ''; position: absolute; top: 4px; left: 0; right: 0; height: 2px; background: color-mix(in srgb, var(--green-dark, #1f9a5f) 70%, transparent); }
+.festive-garland i { position: relative; top: 4px; width: 8px; height: 11px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #e04a3f; box-shadow: 0 0 6px 1px rgb(224 74 63 / 55%); animation: festive-twinkle 2.8s ease-in-out infinite; }
+.festive-garland i:nth-child(4n+2) { background: #f2b632; box-shadow: 0 0 6px 1px rgb(242 182 50 / 55%); }
+.festive-garland i:nth-child(4n+3) { background: #2bb673; box-shadow: 0 0 6px 1px rgb(43 182 115 / 55%); }
+.festive-garland i:nth-child(4n) { background: #4b8bf5; box-shadow: 0 0 6px 1px rgb(75 139 245 / 55%); }
+.festive[data-kind='newyear'] .festive-garland i { background: #f2b632; box-shadow: 0 0 6px 1px rgb(242 182 50 / 60%); }
+.festive[data-kind='newyear'] .festive-garland i:nth-child(3n) { background: #c9d3e0; box-shadow: 0 0 6px 1px rgb(201 211 224 / 60%); }
+
+.festive-snow i { position: absolute; top: -12px; border-radius: 50%; background: #fff; opacity: 0.8; box-shadow: 0 0 3px rgb(120 150 190 / 55%); animation: festive-fall linear infinite; }
+.festive[data-kind='newyear'] .festive-snow i:nth-child(3n) { background: #f2d27a; }
+
+.festive-greeting { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; max-width: calc(100vw - 24px); padding: 7px 8px 7px 14px; display: flex; align-items: center; gap: 8px; border-radius: 999px; font-size: 13px; line-height: 1.3; color: var(--ink); background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--line-strong); box-shadow: 0 6px 22px rgb(20 30 50 / 14%); pointer-events: auto; }
+.festive-greeting button { pointer-events: auto; border: 0; background: transparent; color: inherit; font-size: 18px; line-height: 1; width: 26px; height: 26px; border-radius: 50%; cursor: pointer; }
+.festive-greeting button:hover { background: var(--soft); }
+.festive-greeting button:focus-visible { outline: 2px solid var(--brand, #2bb673); outline-offset: 1px; }
+
+/* A small festive touch on the brand colour, only in season. */
+:root[data-festive='christmas'] { --brand-ring: rgb(224 74 63 / 28%); }
+:root[data-festive='newyear'] { --brand-ring: rgb(242 182 50 / 32%); }
+
+/* On a phone the greeting sits above the tab bar. */
+@media (max-width: 760px) {
+  /* Under the garland, at the top: the bottom of a phone belongs to the message box. */
+  .festive-greeting { bottom: auto; top: 58px; font-size: 12.5px; }
+  .festive-snow i:nth-child(n+16) { display: none; }
+}
+
+@keyframes festive-fall {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(var(--drift, 0px), 105vh, 0); }
+}
+@keyframes festive-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+/* Less motion: the snow is still and thin, the garland does not blink. */
+@media (prefers-reduced-motion: reduce) {
+  .festive-snow i { animation: none; top: calc((var(--drift, 0px) + 20px) * 2.2); opacity: 0.5; }
+  .festive-snow i:nth-child(n+10) { display: none; }
+  .festive-garland i { animation: none; }
+}
+@media print { .festive { display: none; } }
