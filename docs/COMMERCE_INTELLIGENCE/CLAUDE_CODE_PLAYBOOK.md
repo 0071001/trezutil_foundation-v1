@@ -3,6 +3,12 @@
 ## Mission
 Implémenter progressivement les capacités Commerce Intelligence dans le dépôt existant, sans régression, sans duplication de domaines et sans modifier la production. Le présent dossier est une spécification; le code existant et les tests sont la source de vérité sur l'état actuel.
 
+
+## Référentiel V2 obligatoire
+Avant tout audit, lire `00_MASTER_PRODUCT_VISION.md`, `TRACEABILITY_MATRIX.md`, `DOMAIN_MODEL.md`, `INTENT_AND_OPERATION_CONTRACTS.md`, `ENTITLEMENTS_CREDITS_PERMISSIONS.md`, `CHANNEL_JOURNEYS.md`, `OFFLINE_AND_SYNC.md`, `VOICE_ASSISTANT_AND_PRIVACY.md`, `ACCEPTANCE_TESTS.md`, `OPEN_DECISIONS.md` et `IMPLEMENTATION_GATES.md`.
+
+**Priorité absolue:** Gate 0 est un audit seul. Ne commencer aucune implémentation avant livraison de l'audit, de la cartographie existant→cible et des risques, puis validation humaine explicite. La matrice de traçabilité et les scénarios d'acceptation sont obligatoires pour chaque tranche. Les décisions OPEN ne doivent jamais être inventées ou tranchées silencieusement par l'agent.
+
 ## Phase 0 — sécurité et cadrage obligatoires
 1. Lire README racine, AGENTS.md, CONTRIBUTING, docs existantes, PRODUCT_SPEC, ARCHITECTURE, API_CONTRACT, DOMAIN_MODEL, EVENTS, SECURITY, ENGINEERING et ADR pertinents.
 2. Confirmer branche active, état Git, derniers commits, arborescence, conventions, CI, environnements et commandes de tests.
