@@ -27,5 +27,21 @@ Ce dossier décrit la cible fonctionnelle et technique pour faire évoluer Trezu
 - Les commandes fermes, paiements, remboursements et engagements financiers exigent une confirmation explicite.
 - Toute nouvelle capacité doit réutiliser les domaines existants au lieu de créer un doublon.
 
+
+## Référentiel V2 — lecture obligatoire
+1. [Vision produit et décisions non négociables](00_MASTER_PRODUCT_VISION.md)
+2. [Matrice de traçabilité décision → spécification → test](TRACEABILITY_MATRIX.md)
+3. [Modèle métier et invariants](DOMAIN_MODEL.md)
+4. [Contrats Intent-to-Action et cycle de vie](INTENT_AND_OPERATION_CONTRACTS.md)
+5. [Entitlements, permissions, plugins et crédits](ENTITLEMENTS_CREDITS_PERMISSIONS.md)
+6. [Parcours WhatsApp, Web, Mobile et POS](CHANNEL_JOURNEYS.md)
+7. [Offline et synchronisation](OFFLINE_AND_SYNC.md)
+8. [Assistant vocal Trezy et confidentialité](VOICE_ASSISTANT_AND_PRIVACY.md)
+9. [Scénarios d'acceptation](ACCEPTANCE_TESTS.md)
+10. [Décisions encore ouvertes](OPEN_DECISIONS.md)
+11. [Gates d'implémentation](IMPLEMENTATION_GATES.md)
+
+**Règle de complétude:** une décision confirmée n'est considérée comme documentée que si elle est traçable vers une règle, un parcours/contrat et un test. Les points OPEN restent bloquants pour toute implémentation qui les nécessite. Les spécifications V1 ci-dessous gardent les détails propres à chaque sous-domaine.
+
 ## Démarrage recommandé
 Commencer par un audit réel et Product Intelligence & Resolution. Ne pas développer simultanément tous les domaines. La résolution fiable d'un produit est un prérequis pratique pour la vente vocale, la vente POS et les opérations de stock.
