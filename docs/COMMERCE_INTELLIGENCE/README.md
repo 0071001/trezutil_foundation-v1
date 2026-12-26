@@ -45,3 +45,8 @@ Ce dossier décrit la cible fonctionnelle et technique pour faire évoluer Trezu
 
 ## Démarrage recommandé
 Commencer par un audit réel et Product Intelligence & Resolution. Ne pas développer simultanément tous les domaines. La résolution fiable d'un produit est un prérequis pratique pour la vente vocale, la vente POS et les opérations de stock.
+
+## Exécution de l'audit Gate 0
+- [Prompt Claude Code — audit technique en lecture seule](CLAUDE_CODE_GATE_0_AUDIT_PROMPT.md)
+
+Ce prompt doit être exécuté depuis le dépôt local avec Claude Code. Il autorise uniquement la création des rapports d'audit dans `AUDIT/`; aucune modification applicative ni aucun déploiement.
