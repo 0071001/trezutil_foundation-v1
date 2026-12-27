@@ -46,8 +46,9 @@ Ce dossier décrit la cible fonctionnelle et technique pour faire évoluer Trezu
 
 1. [Prompt Gate 0 — audit initial en lecture seule](CLAUDE_CODE_GATE_0_AUDIT_PROMPT.md)
 2. [Work order Gate 0 bis — consolidation des preuves et workspace isolé](CLAUDE_CODE_GATE_0_BIS_WORK_ORDER.md)
+3. [Ordre de développement complet — activation après validation du Gate 0 bis](CLAUDE_CODE_FULL_IMPLEMENTATION_ORDER.md)
 
-Le Gate 0 bis est la prochaine étape obligatoire. Les rapports initiaux doivent être présents localement et relus intégralement dans le workspace isolé. Ne pas démarrer Gate 1 tant que la revue humaine n'a pas validé la sortie de Gate 0 bis.
+Le Gate 0 bis est la prochaine étape obligatoire. Les rapports initiaux doivent être présents localement et relus intégralement dans le workspace isolé. Ne pas démarrer Gate 1 tant que la revue humaine n'a pas validé la sortie de Gate 0 bis. Après cette validation et l'autorisation explicite du propriétaire, l'ordre de développement complet autorise Claude Code à dérouler tous les gates sans approbation répétitive à chaque tranche, sous réserve des arrêts obligatoires pour les risques majeurs et de l'interdiction de modifier la production.
 
 ## Règle de branchement
 La branche documentaire `docs/commerce-intelligence-blueprint` est indépendante du code de production. Elle ne doit pas être fusionnée directement dans `main` ou dans la branche de production. Le work order précise comment créer un worktree basé sur le commit de production vérifié et y importer uniquement ce dossier documentaire.
