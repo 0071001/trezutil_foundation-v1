@@ -169,6 +169,18 @@ Produire une recommandation parmi :
 
 Même en cas de READY, Gate 1 est strictement Product Intelligence en lecture/résolution et préparation de brouillon : aucune vente ferme, paiement, réservation engageante, écriture de stock ou autre mutation financière. Arrêter ensuite et attendre une validation humaine explicite.
 
-## 11. Interdictions persistantes
+## 11. Publication contrôlée des résultats sur GitHub
 
-Aucune modification du code applicatif, des migrations, des tests applicatifs ou de la configuration ; aucun déploiement ; aucune écriture en production ; aucun merge, push ou PR ; aucune modification de branche de production ; aucun secret lu ou exposé. Les seuls fichiers créés/modifiés sont les livrables documentaires listés dans ce work order, dans le workspace isolé.
+Les cinq rapports initiaux et les trois livrables Gate 0 bis doivent ensuite être consultables sur GitHub pour revue humaine. La publication est autorisée **uniquement pour ces fichiers Markdown d'audit**, jamais pour le code applicatif.
+
+1. Créer un second worktree documentaire depuis `origin/docs/commerce-intelligence-blueprint`, sans toucher au workspace original.
+2. Copier depuis le worktree d'audit uniquement les huit fichiers finaux dans `docs/COMMERCE_INTELLIGENCE/AUDIT/` : les cinq rapports initiaux, `GATE_0_BIS_REVIEW.md`, `LOCAL_TEST_RESULTS.md`, `REPOSITORY_BASELINE.md`.
+3. Vérifier le contenu du staging avec `git diff --cached --name-only`. La liste doit contenir uniquement ces huit fichiers Markdown. Aucun `index.html`, code, migration, test applicatif, configuration ou secret ne doit être staged.
+4. Créer un commit documentaire explicite et pousser uniquement `docs/COMMERCE_INTELLIGENCE/AUDIT/` vers `origin/docs/commerce-intelligence-blueprint`.
+5. Rapporter le SHA du commit et les URL GitHub des huit fichiers. Ne pas ouvrir de PR vers `main` ou la branche de production.
+
+Si le worktree documentaire ne peut pas être créé proprement ou si le staging contient un autre fichier, arrêter sans commit/push et demander une instruction humaine.
+
+## 12. Interdictions persistantes
+
+Aucune modification du code applicatif, des migrations, des tests applicatifs ou de la configuration ; aucun déploiement ; aucune écriture en production ; aucun merge ; aucune PR ; aucune modification de branche de production ; aucun secret lu ou exposé. La seule écriture distante autorisée est le commit/push documentaire strictement limité aux huit rapports Markdown indiqués ci-dessus.
