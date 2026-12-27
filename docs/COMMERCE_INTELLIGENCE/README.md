@@ -1,6 +1,6 @@
 # Trezutil Commerce Intelligence — dossier de référence
 
-Version: 1.0 | Statut: spécification cible, à confronter au code réel avant implémentation.
+Version: 1.1 | Statut: spécification cible, à confronter au code réel avant implémentation.
 
 ## Objet
 Ce dossier décrit la cible fonctionnelle et technique pour faire évoluer Trezutil vers une infrastructure Intent-to-Commerce. Il couvre Product Intelligence & Resolution, Smart Units & Flexible Selling, Voice Interaction Engine, Intent-to-Action Engine et leur intégration avec Supplier OS et Commerce Network.
@@ -27,7 +27,6 @@ Ce dossier décrit la cible fonctionnelle et technique pour faire évoluer Trezu
 - Les commandes fermes, paiements, remboursements et engagements financiers exigent une confirmation explicite.
 - Toute nouvelle capacité doit réutiliser les domaines existants au lieu de créer un doublon.
 
-
 ## Référentiel V2 — lecture obligatoire
 1. [Vision produit et décisions non négociables](00_MASTER_PRODUCT_VISION.md)
 2. [Matrice de traçabilité décision → spécification → test](TRACEABILITY_MATRIX.md)
@@ -43,10 +42,12 @@ Ce dossier décrit la cible fonctionnelle et technique pour faire évoluer Trezu
 
 **Règle de complétude:** une décision confirmée n'est considérée comme documentée que si elle est traçable vers une règle, un parcours/contrat et un test. Les points OPEN restent bloquants pour toute implémentation qui les nécessite. Les spécifications V1 ci-dessous gardent les détails propres à chaque sous-domaine.
 
-## Démarrage recommandé
-Commencer par un audit réel et Product Intelligence & Resolution. Ne pas développer simultanément tous les domaines. La résolution fiable d'un produit est un prérequis pratique pour la vente vocale, la vente POS et les opérations de stock.
+## Exécution et audit Claude Code
 
-## Exécution de l'audit Gate 0
-- [Prompt Claude Code — audit technique en lecture seule](CLAUDE_CODE_GATE_0_AUDIT_PROMPT.md)
+1. [Prompt Gate 0 — audit initial en lecture seule](CLAUDE_CODE_GATE_0_AUDIT_PROMPT.md)
+2. [Work order Gate 0 bis — consolidation des preuves et workspace isolé](CLAUDE_CODE_GATE_0_BIS_WORK_ORDER.md)
 
-Ce prompt doit être exécuté depuis le dépôt local avec Claude Code. Il autorise uniquement la création des rapports d'audit dans `AUDIT/`; aucune modification applicative ni aucun déploiement.
+Le Gate 0 bis est la prochaine étape obligatoire. Les rapports initiaux doivent être présents localement et relus intégralement dans le workspace isolé. Ne pas démarrer Gate 1 tant que la revue humaine n'a pas validé la sortie de Gate 0 bis.
+
+## Règle de branchement
+La branche documentaire `docs/commerce-intelligence-blueprint` est indépendante du code de production. Elle ne doit pas être fusionnée directement dans `main` ou dans la branche de production. Le work order précise comment créer un worktree basé sur le commit de production vérifié et y importer uniquement ce dossier documentaire.
