@@ -8,6 +8,8 @@ Avant toute analyse, lire `00_MASTER_PRODUCT_VISION.md`, `TRACEABILITY_MATRIX.md
 
 **Prochaine mission autorisée : Gate 0 bis uniquement.** Suivre [CLAUDE_CODE_GATE_0_BIS_WORK_ORDER.md](CLAUDE_CODE_GATE_0_BIS_WORK_ORDER.md). Le Gate 0 initial ne vaut pas autorisation d'implémenter. Ne pas démarrer Gate 1 avant revue et validation humaines.
 
+Après validation du rapport Gate 0 bis et autorisation explicite du propriétaire, suivre [CLAUDE_CODE_FULL_IMPLEMENTATION_ORDER.md](CLAUDE_CODE_FULL_IMPLEMENTATION_ORDER.md) : le mandat porte sur le programme Commerce Intelligence complet, livré par tranches et sans approbation répétitive à chaque gate. Les arrêts obligatoires et l'interdiction de toucher à la production restent absolus.
+
 ## Priorité absolue
 Le code de production vérifié, les migrations, contrats API, services et tests sont la réalité opérationnelle. Les documents cibles ne sont pas une autorisation de réécrire l'existant. Toute divergence doit être prouvée et arbitrée.
 
